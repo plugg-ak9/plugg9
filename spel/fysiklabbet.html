@@ -7695,8 +7695,17 @@ EXP.kraftlabb={
       if(netto>=.5){
         const x2=CX+nx*SK, y2=CY+ny*SK, ux=nx/netto, uy=ny/netto;
         G.pil(c,CX,CY,x2,y2,ROSA,11);
-        let px=-uy, py=ux; if(py<0 || (py===0 && px<0)){ px=-px; py=-py; }          // skylten hamnar under eller till höger om spetsen
-        G.etikett(c,'Netto '+fN(netto),clamp(x2+px*30,64,CW-64),clamp(y2+py*30+5,74,322),{f:ROSA,kant:ROSA,font:FET});
+        /* skylten: bortom spetsen när nettopilen pekar åt ett eget håll, annars under pilen (då ligger en kraftpil redan på linjen) */
+        const medlinje = v => { const L=lang(v); return L>=5 && Math.abs(ux*v.y-uy*v.x)/L<.2 && ux*v.x+uy*v.y>0; };
+        let lx, ly;
+        if(medlinje(A) || medlinje(B)){
+          let px=-uy, py=ux; if(py<0 || (py===0 && px<0)){ px=-px; py=-py; }
+          lx=x2+px*30; ly=y2+py*30+5;
+        } else {
+          const d=54*Math.abs(ux)+12*Math.abs(uy)+16;
+          lx=x2+ux*d; ly=y2+uy*d+5;
+        }
+        G.etikett(c,'Netto '+fN(netto),clamp(lx,64,CW-64),clamp(ly,74,322),{f:ROSA,kant:ROSA,font:FET});
       }
       /* friktionen */
       const fr=Math.hypot(frx,fry);
