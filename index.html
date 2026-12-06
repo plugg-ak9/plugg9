@@ -16,7 +16,8 @@
 <link rel="stylesheet" href="fonter/fonter.css">
 <script src="rost/rost.js" data-spel="start"></script>
 <style>
-/* Layout: en smal kolumn med ett kort per spel, flödet överst. */
+/* Startsidan: bilder före ord. Överst det som gäller just nu (styrs av kalla/start.json),
+   sen en ruta per spel och en rad med verktyg. Ett eller två ord per ruta. */
 :root{
   --bg:#EDF1F6; --yta:#FFFFFF; --text:#18202E; --dov:#556074; --linje:#D5DCE7;
   --no:#7B57C9; --so:#2F64CF; --hkk:#C98A10; --fokus:#2F64CF; --pa:#FFFFFF; --ok:#1F8A5B;
@@ -30,81 +31,160 @@
   --bg:#10141C; --yta:#1A202B; --text:#EEF2F8; --dov:#A3ADBF; --linje:#2C3442;
   --no:#B89BFF; --so:#7EA6FF; --hkk:#F0B640; --fokus:#7EA6FF; --pa:#10141C; --ok:#4FCB8E; color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:var(--brod);font-size:19px;line-height:1.5;padding:calc(24px + env(safe-area-inset-top)) 16px 48px;letter-spacing:.01em}
-.wrap{max-width:640px;margin:0 auto;display:grid;gap:22px}
-h1{font-family:var(--rubrik);font-weight:800;font-size:2.1rem;line-height:1.1;margin:0;text-wrap:balance}
-.under{margin:8px 0 0;color:var(--dov)}
-.lista{display:grid;gap:14px;margin:0;padding:0;list-style:none}
-.kort{display:grid;gap:4px;text-decoration:none;color:var(--text);background:var(--yta);border-radius:18px;padding:16px 18px;border-left:8px solid var(--c)}
-.kort .nar{font-family:var(--rubrik);font-weight:700;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--c);margin:0}
-.kort b{font-family:var(--rubrik);font-size:1.25rem;font-weight:800}
-.kort span{color:var(--dov);font-size:.95rem}
-.kort .framsteg{font-family:var(--rubrik);font-weight:700;font-size:.85rem;color:var(--ok)}
-.kort .framsteg:empty{display:none}
-.kort:hover{outline:2px solid var(--c)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--brod);font-size:19px;line-height:1.4;padding:calc(18px + env(safe-area-inset-top)) 14px calc(40px + env(safe-area-inset-bottom));letter-spacing:.01em}
+.wrap{max-width:640px;margin:0 auto;display:grid;gap:18px}
+h1{font-family:var(--rubrik);font-weight:800;font-size:1.5rem;line-height:1.1;margin:0}
 .fl{--c:var(--no)} .so{--c:var(--so)} .hk{--c:var(--hkk)}
-.forst{background:var(--c);color:var(--pa);border-left:0}
-.forst .nar,.forst span{color:var(--pa)}
-a:focus-visible,button:focus-visible{outline:3px solid var(--fokus);outline-offset:3px}
-.fot{color:var(--dov);font-size:.9rem;text-align:center;margin:0}
-.ny{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--yta);border:2px solid var(--fokus);border-radius:14px;padding:10px 14px;font-size:.95rem}
+.ik{line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+a{-webkit-tap-highlight-color:transparent}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:4px solid var(--fokus);outline-offset:3px}
+
+/* just nu */
+.nu{background:var(--c);color:var(--pa);border-radius:26px;padding:18px 14px 14px;display:grid;gap:12px}
+.nu[hidden]{display:none}
+.nu.hk{--pa:#1B1300}
+.nu .nar{font-family:var(--rubrik);font-weight:700;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;margin:0 4px;opacity:.92}
+.nu h2{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;font-family:var(--rubrik);font-weight:800;font-size:1.75rem;line-height:1.1;margin:0 4px}
+.nu h2 .ik{grid-row:span 2;font-size:2.8rem}
+.nu h2 small{font-size:1.15rem;font-weight:700;line-height:1.2}
+.knappar{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.knappar a{display:grid;justify-items:center;align-content:center;gap:2px;min-height:112px;padding:12px 6px;border-radius:20px;text-decoration:none;text-align:center;
+  background:var(--yta);color:var(--text);box-shadow:0 4px 0 rgba(0,0,0,.22)}
+.knappar a:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.22)}
+.knappar .ik{font-size:2.5rem}
+.knappar b{font-family:var(--rubrik);font-weight:800;font-size:1.2rem}
+.knappar small{color:var(--dov);font-size:.85rem}
+.sen{display:flex;gap:10px;align-items:center;text-decoration:none;color:var(--pa);background:rgba(255,255,255,.18);border-radius:16px;padding:10px 14px;font-family:var(--rubrik);font-weight:700;font-size:1rem;min-height:52px}
+.sen[hidden]{display:none}
+.sen .ik{font-size:1.5rem}
+.sen span:last-child{margin-left:auto;font-size:1.4rem}
+
+/* rutor */
+.rub{font-family:var(--rubrik);font-weight:700;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dov);margin:4px 4px -8px}
+.rutor{display:grid;grid-template-columns:1fr 1fr;gap:12px;list-style:none;margin:0;padding:0}
+.ruta{display:grid;grid-template-columns:1fr;gap:2px;align-content:start;min-height:136px;padding:12px;border-radius:20px;text-decoration:none;color:var(--text);background:var(--yta);border-bottom:6px solid var(--c);hyphens:auto;-webkit-hyphens:auto}
+.ruta .ik{font-size:1.9rem;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 16%,transparent);margin-bottom:4px}
+.ruta b{font-family:var(--rubrik);font-weight:800;font-size:1.12rem;line-height:1.15}
+.ruta small{color:var(--dov);font-size:.78rem;line-height:1.2}
+.ruta .matare{height:8px;border-radius:99px;background:var(--linje);overflow:hidden;margin-top:auto}
+.ruta .matare i{display:block;height:100%;width:0;background:var(--ok);border-radius:inherit}
+.ruta:active{transform:translateY(2px)}
+@media (hover:hover){.ruta:hover,.knappar a:hover{outline:3px solid var(--c)}}
+.sma{grid-template-columns:repeat(3,1fr);gap:10px}
+.sma .ruta{justify-items:center;align-content:center;text-align:center;min-height:92px;padding:10px 4px;border-bottom:0;gap:4px;--c:var(--fokus)}
+.sma .ruta .ik{width:auto;height:auto;background:none;font-size:1.9rem;margin:0}
+.sma .ruta b{font-size:.95rem}
+
+/* mer */
+.mer{background:var(--yta);border-radius:18px;padding:0 16px}
+.mer summary{font-family:var(--rubrik);font-weight:700;font-size:1rem;min-height:56px;display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}
+.mer summary::-webkit-details-marker{display:none}
+.mer summary::after{content:"›";margin-left:auto;font-size:1.5rem;transition:transform .15s}
+.mer[open] summary::after{transform:rotate(90deg)}
+.mer .inne{display:grid;gap:12px;padding:0 0 16px}
+.mer h2{font:700 .95rem var(--rubrik);margin:6px 0 0;color:var(--dov)}
+.mer .rad{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.mer input[type=range]{flex:1 1 180px;accent-color:var(--fokus);min-height:44px}
+.mer output{font:700 1rem var(--rubrik);min-width:3.5em}
+.mer button,.mer label{font:700 .95rem var(--rubrik);border:2px solid var(--fokus);color:var(--fokus);background:transparent;border-radius:12px;padding:8px 14px;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;gap:8px}
+.mer ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.mer ul a{display:block;color:var(--text);text-decoration:none;border:1px solid var(--linje);border-radius:12px;padding:10px 12px;font:700 .95rem var(--rubrik)}
+.fot{color:var(--dov);font-size:.85rem;text-align:center;margin:0}
+.ny{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--yta);border:2px solid var(--fokus);border-radius:14px;padding:10px 14px;font-size:.95rem;margin:0}
 .ny[hidden]{display:none}
-.installning{background:var(--yta);border-radius:18px;padding:14px 18px;display:grid;gap:10px}
-.installning h2{font:700 1.05rem var(--rubrik);margin:0}
-.installning .rad{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.installning input[type=range]{flex:1 1 180px;accent-color:var(--fokus);min-height:44px}
-.installning output{font:700 1rem var(--rubrik);min-width:3.5em}
-.installning button,.installning label{font:700 .95rem var(--rubrik);border:2px solid var(--fokus);color:var(--fokus);background:transparent;border-radius:12px;padding:8px 14px;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;gap:8px}
-.ny button{font:700 .9rem var(--rubrik);background:var(--fokus);color:var(--pa);border:0;border-radius:10px;padding:8px 14px;cursor:pointer}
+.ny button{font:700 .9rem var(--rubrik);background:var(--fokus);color:var(--pa);border:0;border-radius:10px;padding:8px 14px;cursor:pointer;min-height:44px}
+
+/* platta, dator och TV: fler rutor i bredd och större text */
+@media (min-width:700px){
+  .wrap{max-width:980px}
+  .knappar{grid-template-columns:repeat(4,1fr)}
+  .rutor{grid-template-columns:repeat(4,1fr)}
+  .sma{grid-template-columns:repeat(6,1fr)}
+}
+@media (min-width:1400px){ body{font-size:24px} .wrap{max-width:1500px} }
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<p class="ny" id="ny" hidden role="status"><span>Det finns en ny version.</span><button type="button" id="uppdatera">Uppdatera</button></p>
-<header>
+<p class="ny" id="ny" hidden role="status"><span>Ny version finns.</span><button type="button" id="uppdatera">Uppdatera</button></p>
 <h1>Plugg åk 9</h1>
-<p class="under">Välj ett spel. En bana i taget räcker. Framsteg sparas bara på den här enheten.</p>
-</header>
-<ul class="lista">
-<li><a class="kort forst fl" href="flode/index.html#fysik"><p class="nar">Titta först</p><b>Pluggflödet</b><span>Korta videor och sen spel. Fysik, Historia, Matematik, Biologi, Kemi, Hem- och konsumentkunskap, Geografi, Teknik, Samhällskunskap, Religion.</span></a></li>
-<li><a class="kort fl" href="pluggdag/index.html"><p class="nar">Dagens plan</p><b>Pluggplan</b><span>En kort plan per dag. Ett pass i taget. Välj dagens flik och bocka av.</span></a></li>
-<li><a class="kort fl" href="muntligt/index.html"><p class="nar">Säg det högt</p><b>Öva muntligt</b><span>Historia, Kemi. Frågor som på ett muntligt prov. Svara högt, jämför med ett exempel och bocka av nyckelorden.</span></a></li>
-<li><a class="kort fl" href="provkoll/index.html"><p class="nar">Vad kan jag?</p><b>Provkoll</b><span>Kemi. Se vad du redan kan och vad som är kvar inför provet.</span></a></li>
-<li><a class="kort fl" href="scroll/index.html"><p class="nar">Svep och svara</p><b>Scrolla</b><span>Videor och 1229 frågor ur spelen, en i taget. Missade frågor kommer tillbaka.</span></a></li>
-<li><a class="kort fl" href="spel/fysiklabbet.html"><p class="nar">Fysik</p><b>Fysiklabbet</b><span>12 rum. Materia och krafter, Optik. Öva muntligt.</span><span class="framsteg" data-nyckel="fysiklabbet.v2" data-falt="prov" data-av="12" data-enhet="rum klara"></span></a></li>
-<li><a class="kort fl" href="spel/biologiresan.html"><p class="nar">Biologi</p><b>Biologiresan</b><span>10 banor. Ekologi, hjärnan, celler, arv, evolution.</span><span class="framsteg" data-nyckel="biologiresan.v1" data-falt="ljus" data-av="10" data-enhet="banor klara"></span></a></li>
-<li><a class="kort fl" href="spel/atomresan.html"><p class="nar">Kemi</p><b>Atomresan</b><span>12 banor genom periodiska systemet: atomen, joner, molekyler, formler och lösningar.</span><span class="framsteg" data-nyckel="atomresan.v1" data-falt="ljus" data-av="12" data-enhet="banor klara"></span></a></li>
-<li><a class="kort so" href="spel/demokratiuppdraget.html"><p class="nar">Samhällskunskap</p><b>Demokratiuppdraget</b><span>Fyra uppdrag: demokrati, valdeltagande, regeringar, lagar.</span><span class="framsteg" data-nyckel="demokratiuppdrag.v1" data-falt="scores" data-av="4" data-enhet="uppdrag gjorda"></span></a></li>
-<li><a class="kort so" href="spel/sverigeresan.html"><p class="nar">Samhällskunskap</p><b>Sverigeresan</b><span>Res genom Sverige. Demokrati, lag och rätt, medier, ekonomi.</span><span class="framsteg" data-nyckel="sverigeresan.v1" data-falt="ljus" data-av="10" data-enhet="banor klara"></span></a></li>
-<li><a class="kort so" href="spel/judendomsresan.html"><p class="nar">Religion</p><b>Judendomsresan</b><span>Från Abraham till i dag. Tro, traditioner, högtider.</span><span class="framsteg" data-nyckel="judendomsresan.v2" data-falt="ljus" data-av="7" data-enhet="banor klara"></span></a></li>
-<li><a class="kort hk" href="spel/pengakollen.html"><p class="nar">Hem- och konsumentkunskap</p><b>Pengakollen</b><span>Privatekonomi, från lönen till Kronofogden. Extrabana om kost.</span><span class="framsteg" data-nyckel="pengakollen.v1" data-falt="ljus" data-av="8" data-enhet="banor klara"></span></a></li>
-<li><a class="kort hk" href="spel/konsumentkollen.html"><p class="nar">Hem- och konsumentkunskap</p><b>Konsumentkollen</b><span>Konsumentkunskap: reklam, dina rättigheter, märkningar och H.E.M.</span><span class="framsteg" data-nyckel="konsumentkollen.v1" data-falt="ljus" data-av="9" data-enhet="banor klara"></span></a></li>
-<li><a class="kort fl" href="spel/biologiresan-pixel.html"><p class="nar">Test · ny grafik</p><b>Biologiresan i pixelgrafik</b><span>Samma banor och frågor, ny pixelgrafik. Säg vad du tycker!</span></a></li>
-<li><a class="kort fl" href="spel/sverigeresan-pixel.html"><p class="nar">Test · ny grafik</p><b>Sverigeresan i pixelgrafik</b><span>Samma banor och frågor, ny pixelgrafik. Säg vad du tycker!</span></a></li>
-<li><a class="kort fl" href="spel/judendomsresan-pixel.html"><p class="nar">Test · ny grafik</p><b>Judendomsresan i pixelgrafik</b><span>Samma banor och frågor, ny pixelgrafik. Säg vad du tycker!</span></a></li>
-<li><a class="kort fl" href="spel/pengakollen-pixel.html"><p class="nar">Test · ny grafik</p><b>Pengakollen i pixelgrafik</b><span>Samma banor och frågor, ny pixelgrafik. Säg vad du tycker!</span></a></li>
-<li><a class="kort fl" href="spel/atomresan-pixel.html"><p class="nar">Test · ny grafik</p><b>Atomresan i pixelgrafik</b><span>Samma banor och frågor, ny pixelgrafik. Säg vad du tycker!</span></a></li>
+<section class="nu" id="nu" hidden aria-labelledby="nu-rubrik">
+<p class="nar">Just nu</p>
+<h2 id="nu-rubrik"><span class="ik" id="nu-ik" aria-hidden="true"></span><span id="nu-amne"></span><small id="nu-under"></small></h2>
+<div class="knappar" id="nu-knappar"></div>
+<a class="sen" id="nu-sen" hidden href="#"></a>
+</section>
+<h2 class="rub" id="r-spel">Spel</h2>
+<ul class="rutor" aria-labelledby="r-spel">
+<li><a class="ruta fl" href="spel/fysiklabbet.html"><span class="ik" aria-hidden="true">🧲</span><b>Fysik</b><small>Fysiklabbet</small><span class="matare" role="img" data-nyckel="fysiklabbet.v2" data-falt="prov" data-av="12" data-enhet="rum klara"><i></i></span></a></li>
+<li><a class="ruta fl" href="spel/biologiresan.html"><span class="ik" aria-hidden="true">🌿</span><b>Biologi</b><small>Biologiresan</small><span class="matare" role="img" data-nyckel="biologiresan.v1" data-falt="ljus" data-av="10" data-enhet="banor klara"><i></i></span></a></li>
+<li><a class="ruta fl" href="spel/atomresan.html"><span class="ik" aria-hidden="true">🧪</span><b>Kemi</b><small>Atomresan</small><span class="matare" role="img" data-nyckel="atomresan.v1" data-falt="ljus" data-av="12" data-enhet="banor klara"><i></i></span></a></li>
+<li><a class="ruta so" href="spel/demokratiuppdraget.html"><span class="ik" aria-hidden="true">🗳️</span><b>Demokrati</b><small>Demokratiuppdraget</small><span class="matare" role="img" data-nyckel="demokratiuppdrag.v1" data-falt="scores" data-av="4" data-enhet="uppdrag gjorda"><i></i></span></a></li>
+<li><a class="ruta so" href="spel/sverigeresan.html"><span class="ik" aria-hidden="true">🏛️</span><b>Sverige</b><small>Sverigeresan</small><span class="matare" role="img" data-nyckel="sverigeresan.v1" data-falt="ljus" data-av="10" data-enhet="banor klara"><i></i></span></a></li>
+<li><a class="ruta so" href="spel/judendomsresan.html"><span class="ik" aria-hidden="true">🕎</span><b>Religion</b><small>Judendomsresan</small><span class="matare" role="img" data-nyckel="judendomsresan.v2" data-falt="ljus" data-av="7" data-enhet="banor klara"><i></i></span></a></li>
+<li><a class="ruta hk" href="spel/pengakollen.html"><span class="ik" aria-hidden="true">💰</span><b>Pengar</b><small>Pengakollen</small><span class="matare" role="img" data-nyckel="pengakollen.v1" data-falt="ljus" data-av="8" data-enhet="banor klara"><i></i></span></a></li>
+<li><a class="ruta hk" href="spel/konsumentkollen.html"><span class="ik" aria-hidden="true">🛒</span><b>Konsument</b><small>Konsumentkollen</small><span class="matare" role="img" data-nyckel="konsumentkollen.v1" data-falt="ljus" data-av="9" data-enhet="banor klara"><i></i></span></a></li>
 </ul>
-<section class="installning" aria-labelledby="upplasning">
+<h2 class="rub" id="r-mer">Mer</h2>
+<ul class="rutor sma" aria-labelledby="r-mer">
+<li><a class="ruta " href="flode/index.html"><span class="ik" aria-hidden="true">🎬</span><b>Filmer</b></a></li>
+<li><a class="ruta " href="spela/index.html"><span class="ik" aria-hidden="true">🎧</span><b>Lyssna</b></a></li>
+<li><a class="ruta " href="muntligt/index.html"><span class="ik" aria-hidden="true">💬</span><b>Öva högt</b></a></li>
+<li><a class="ruta " href="pluggdag/index.html"><span class="ik" aria-hidden="true">📋</span><b>Plan</b></a></li>
+<li><a class="ruta " href="provkoll/index.html"><span class="ik" aria-hidden="true">✅</span><b>Vad kan jag?</b></a></li>
+<li><a class="ruta " href="scroll/index.html"><span class="ik" aria-hidden="true">👆</span><b>Scrolla</b></a></li>
+</ul>
+<details class="mer">
+<summary><span class="ik" aria-hidden="true">⚙️</span> Röst och test</summary>
+<div class="inne">
 <h2 id="upplasning">Uppläsning</h2>
 <div class="rad"><label for="fart" style="border:0;padding:0;min-height:0">Fart</label><input type="range" id="fart" min="0.8" max="1.6" step="0.05" value="1.1"><output id="fartVarde" for="fart">1,1×</output></div>
 <div class="rad"><button type="button" id="prova">▶ Prova rösten</button><label><input type="checkbox" id="enhetsrost"> Använd enhetens egen röst</label></div>
-</section>
-<p class="fot">Uppdaterad 6 december 2026. Fungerar utan nät när sidan har öppnats en gång.</p>
+<h2>Test: ny grafik</h2>
+<ul><li><a href="spel/biologiresan-pixel.html">Biologiresan i pixelgrafik</a></li><li><a href="spel/sverigeresan-pixel.html">Sverigeresan i pixelgrafik</a></li><li><a href="spel/judendomsresan-pixel.html">Judendomsresan i pixelgrafik</a></li><li><a href="spel/pengakollen-pixel.html">Pengakollen i pixelgrafik</a></li><li><a href="spel/atomresan-pixel.html">Atomresan i pixelgrafik</a></li></ul>
 </div>
+</details>
+<p class="fot">Uppdaterad 6 december 2026. Framsteg sparas bara på den här enheten.</p>
+</div>
+<script type="application/json" id="nu-data">[{"fran":"2026-12-05","amne":"Fysik","rubrik":"Materia och krafter","farg":"fl","ikon":"🧲","knappar":[{"ikon":"🎧","text":"Lyssna","lank":"spela/index.html#fysik-podd","under":"4 poddar"},{"ikon":"🎬","text":"Titta","lank":"spela/index.html#fysik-film","under":"6 korta filmer"},{"ikon":"💬","text":"Öva högt","under":"Fysiklabbet","lank":"spel/fysiklabbet.html"},{"ikon":"📋","text":"Plan","under":"ett pass i taget","lank":"pluggdag/index.html"}]},{"fran":"2026-12-08","amne":"Fysik","rubrik":"Atomer och kärnkraft","farg":"fl","ikon":"⚛️","knappar":[{"ikon":"🎧","text":"Lyssna","lank":"spela/index.html#karnfysik-podd","under":"5 poddar"},{"ikon":"🎬","text":"Titta","under":"4 filmer om atomen","lank":"spela/index.html#atomen-film"},{"ikon":"🎮","text":"Spela","under":"Atomresan","lank":"spel/atomresan.html"},{"ikon":"📋","text":"Plan","under":"ett pass i taget","lank":"pluggdag/index.html"}]},{"fran":"2026-12-12"}]</script>
 <script>
 (function(){
-  // framsteg: läser spelens egna sparningar, ändrar ingenting
   function las(k){ try{ var r=localStorage.getItem(k); return r?JSON.parse(r):null; }catch(e){ return null; } }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  // just nu: den senaste posten vars startdag har kommit. En post utan rubrik betyder "inget särskilt just nu".
+  try{
+    var NU=JSON.parse(document.getElementById('nu-data').textContent)||[];
+    var d=new Date(), idag=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+    var nr=-1; NU.forEach(function(p,n){ if(p.fran<=idag) nr=n; });
+    var p=NU[nr], sen=NU[nr+1];
+    if(p&&p.rubrik){
+      var el=document.getElementById('nu'); el.classList.add(p.farg||'fl');
+      document.getElementById('nu-ik').textContent=p.ikon||'';
+      document.getElementById('nu-amne').textContent=p.amne;
+      document.getElementById('nu-under').textContent=p.rubrik;
+      document.getElementById('nu-knappar').innerHTML=(p.knappar||[]).map(function(k){
+        return '<a href="'+esc(k.lank)+'"><span class="ik" aria-hidden="true">'+esc(k.ikon)+'</span><b>'+esc(k.text)+'</b>'+(k.under?'<small>'+esc(k.under)+'</small>':'')+'</a>'; }).join('');
+      if(sen&&sen.rubrik&&sen.knappar&&sen.knappar[0]){
+        var s=document.getElementById('nu-sen'); s.href=sen.knappar[0].lank; s.hidden=false;
+        s.innerHTML='<span class="ik" aria-hidden="true">'+esc(sen.ikon||'')+'</span><span>Sen: '+esc(sen.rubrik)+'</span><span aria-hidden="true">›</span>';
+      }
+      el.hidden=false;
+    }
+  }catch(e){}
+  // framsteg: läser spelens egna sparningar, ändrar ingenting
   function antal(o){ if(!o||typeof o!=='object') return 0; var n=0; for(var k in o){ if(Number(o[k])>0) n++; } return n; }
   document.querySelectorAll('[data-nyckel]').forEach(function(el){
     try{
-      var s=las(el.dataset.nyckel); if(!s) return;
-      var del=s[el.dataset.falt], n=0;
-      if(el.dataset.falt==='scores'){ n=del&&typeof del==='object'?Object.keys(del).filter(function(k){return del[k]!==undefined&&del[k]!==null;}).length:0; }
-      else n=antal(del);
-      var av=Number(el.dataset.av)||0; if(av) n=Math.min(n,av);
-      if(n>0) el.textContent='✓ '+n+' av '+av+' '+el.dataset.enhet;
+      var av=Number(el.dataset.av)||0, s=las(el.dataset.nyckel), n=0;
+      if(s){
+        var del=s[el.dataset.falt];
+        if(el.dataset.falt==='scores'){ n=del&&typeof del==='object'?Object.keys(del).filter(function(k){return del[k]!==undefined&&del[k]!==null;}).length:0; }
+        else n=antal(del);
+        if(av) n=Math.min(n,av);
+      }
+      var streck=el.querySelector('i'); if(streck&&av) streck.style.width=Math.round(100*n/av)+'%';
+      el.setAttribute('aria-label',n+' av '+av+' '+el.dataset.enhet);
     }catch(e){}
   });
   // uppläsning: fart och röst (gäller alla spel, sparas på enheten)
