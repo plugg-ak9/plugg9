@@ -82,7 +82,7 @@ strong,b{font-weight:700}
 #hud .titel small{display:block;font-weight:700;font-size:.66rem;letter-spacing:.16em;
   text-transform:uppercase;color:var(--rum);line-height:1.3}
 #hud .titel span{display:block;font-family:var(--rubrik);font-weight:600;font-size:1.02rem;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.15}
 .mini{background:var(--yta2);border:1px solid var(--linje);border-radius:13px;
   min-width:48px;height:48px;display:grid;place-items:center;font-size:1.2rem;cursor:pointer;
   padding:0 10px;transition:background .13s,transform .13s;flex:0 0 auto}
@@ -291,6 +291,10 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 .kp-tal input:focus{outline:none;border-color:var(--rum);box-shadow:0 0 0 3px var(--rum-dim)}
 .kp-tal input:disabled{opacity:.75}
 .kp-tal span{font-family:var(--mono);font-size:1.4rem;font-weight:600;color:var(--rum);min-width:1.5em}
+.kp-steg{display:grid;grid-template-columns:1fr 56px 2.4em 56px;gap:9px;align-items:center}
+.kp-stegnamn{font-weight:700;font-size:1rem}
+.kp-steg .knapp{width:56px;min-height:52px;padding:0;font-size:1.5rem;line-height:1}
+.kp-steg output{font-family:var(--mono);font-size:1.6rem;font-weight:600;color:var(--display);text-align:center}
 .kp-tva{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:7px}
 .kp-tva .knapp{padding-left:8px;padding-right:8px;font-size:.92rem}
 .kp-svar .facit{margin-top:0}
@@ -1361,6 +1365,8 @@ function visaRum(id, station){
       '<button class="lasknapp" data-las="'+esc('Mål för rummet. '+r.kunna.join('. '))+'">🔊 Lyssna på målen</button>'+
     '</div>'+
   '</details>'+
+  (() => { const o = MUNTLIG_EGNA.find(x => x.rum.includes(r.id) && antalMuntliga(x.id));
+    return o ? '<div class="rad" style="margin-top:12px"><button class="knapp" data-munt="'+o.id+'">🗣 Öva muntligt – förklara högt</button></div>' : ''; })()+
 
   '<p class="etikett" style="margin-top:18px">Stationer – gör dem i ordning</p>'+
   '<nav class="stationsrad" id="flikar" aria-label="Stationer i rummet">'+
@@ -1372,6 +1378,7 @@ function visaRum(id, station){
   '<div id="stationsyta"></div>');
 
   $('#tillbaka').onclick = visaLabbet;
+  vy.querySelectorAll('[data-munt]').forEach(b => b.onclick = () => { ljudKlick(); visaMuntligt(b.dataset.munt); });
   vy.querySelectorAll('.flik').forEach(f => f.onclick = () => { ljudKlick(); valjStation(f.dataset.st); });
   valjStation(lage.station, !station);
   scrollTo(0,0);
@@ -2122,8 +2129,12 @@ function visaRapport(){
    svaret högt, jämför med ett exempelsvar och nyckelord och bedömer själv.
    Ingen mikrofon, inget skrivande.
 
-   MUNTLIG = [{ id, omrade:'materia'|'optik', delmoment, fraga, borja, svar, nyckelord:[…] }]
+   MUNTLIG = [{ id, omrade:'materia'|'optik'|'karnfysik', delmoment, fraga, borja, svar, nyckelord:[…] }]
+   Områdena är de två som ska kompletteras (KOMPLETTERING) plus egna områden (MUNTLIG_EGNA),
+   till exempel atom- och kärnfysiken. Djuplänk: …#mu=<område> öppnar övningen direkt.
    --------------------------------------------------------------- */
+const MUNTLIG_EGNA = [{ id:'karnfysik', namn:'Atom- och kärnfysik', rum:[7] }];
+function muntligaOmraden(){ return MUNTLIG_EGNA.concat(KOMPLETTERING.map(s => ({id:s.id, namn:s.namn}))).filter(s => antalMuntliga(s.id)); }
 const MUNTLIG_PER_OMGANG = 6;
 /* Delmoment som ligger utanför lärarens eget material – övas sist och märks som extra. */
 const MUNTLIG_EXTRA = ['tryck','rorelse','trafik'];
@@ -2140,7 +2151,7 @@ function valjMuntligt(){
     '<p class="mjuk" style="font-size:.93rem">Läraren tar proven muntligt, en elev i taget. '+
       'Här övar du på att säga förklaringen högt. Du får en fråga, svarar högt, och jämför sedan med ett exempel.</p>'+
     '<div class="valrad">'+
-      KOMPLETTERING.map(s => {
+      muntligaOmraden().map(s => {
         const n = antalMuntliga(s.id);
         return '<button class="knapp primar" data-mu="'+s.id+'" style="flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:14px 18px">'+
           '<span>'+esc(s.namn)+' – blandat</span>'+
@@ -2161,7 +2172,7 @@ function valjMuntligt(){
 
 function visaMuntligt(omradeId, delmoment){
   stoppaStation();
-  const s = KOMPLETTERING.find(x => x.id === omradeId);
+  const s = muntligaOmraden().find(x => x.id === omradeId);
   const alla = MUNTLIG.filter(m => m.omrade === omradeId && (!delmoment || m.delmoment === delmoment));
   if(!s || !alla.length){ visaLabbet(); return; }
   lage = { vy:'muntligt', rum:null, station:null }; hud();
@@ -5417,10 +5428,10 @@ EXP.skydd={
 
 EXP.halvering={
   namn:'Halveringstid',
-  intro:'Här ligger hundra radioaktiva atomkärnor. De sönderfaller helt slumpmässigt, en i taget. Efter en halveringstid har ungefär hälften sönderfallit. Här visar labbet exakt hälften, så att det blir lätt att räkna. Varje ämne har sin egen halveringstid.',
+  intro:'Här ligger hundra radioaktiva atomkärnor. De faller sönder helt slumpmässigt, en i taget. Efter en halveringstid har ungefär hälften fallit sönder. Här visar labbet exakt hälften, så att det blir lätt att räkna. Varje ämne har sin egen halveringstid.',
   steg:['Vänta en halveringstid.','Vänta tills ungefär en åttondel av kärnorna är kvar.','Byt till kol-14 och vänta tre halveringstider.'],
   fraga:['Vad betyder halveringstid?',
-    ['Tiden tills hälften av kärnorna har hunnit sönderfalla','Tiden tills all strålning från ämnet är helt borta','Halva den tid som ämnet över huvud taget finns kvar','Tiden det tar för en enda atomkärna att delas på mitten'],
+    ['Tiden tills hälften av kärnorna har hunnit falla sönder','Tiden tills all strålning från ämnet är helt borta','Halva den tid som ämnet över huvud taget finns kvar','Tiden det tar för en enda atomkärna att delas på mitten'],
     'Efter en halveringstid är hälften av kärnorna kvar, efter två en fjärdedel och efter tre en åttondel. Kol-14 har halveringstiden 5 730 år och används för att datera gamla ben och trä.'],
   bygg(api){
     const AK=api.farg;
@@ -5440,7 +5451,7 @@ EXP.halvering={
       if(api.gjort(1)&&!api.gjort(2)) satHint(); else api.peka('vanta');}});
     const vanta=api.knapp({id:'vanta',text:'⏳ Vänta en halveringstid',primar:true,vid:()=>{
       const kvarIdx=[]; atom.forEach((v,i)=>{ if(v) kvarIdx.push(i); });
-      if(!kvarIdx.length){ api.tips('Alla kärnor har redan sönderfallit. Tryck på Börja om.'); return; }
+      if(!kvarIdx.length){ api.tips('Alla kärnor har redan fallit sönder. Tryck på Börja om.'); return; }
       const bort=blanda(kvarIdx).slice(0,Math.round(kvarIdx.length/2));   // 100, 50, 25, 12, 6, 3, 1, 0
       bort.forEach(i=>{ atom[i]=0; blixt[i]=1;
         const [x,y]=pos(i);
@@ -6113,7 +6124,7 @@ EXP.atomen={typ:'para',namn:'Atomen och kärnan',
   intro:'Atomen har en kärna med protoner och neutroner. Elektronerna rör sig runt kärnan. Para ihop ordet med rätt förklaring.',
   steg:['Tryck på ett ord till vänster och sedan på rätt förklaring.'],
   par:[['Proton','Positivt laddad partikel i kärnan'],['Neutron','Oladdad partikel i kärnan'],['Elektron','Negativt laddad partikel runt kärnan'],
-    ['Isotop','Samma grundämne men olika antal neutroner'],['Fission','En tung kärna klyvs – så fungerar kärnkraft'],['Fusion','Lätta kärnor slås ihop – så lyser solen']],
+    ['Isotop','Samma grundämne men olika många neutroner'],['Fission','En stor kärna klyvs – så fungerar kärnkraft'],['Fusion','Små kärnor smälter ihop – så lyser solen']],
   facit:'I ett kärnkraftverk klyvs urankärnor. Värmen gör vatten till ånga, ångan driver en turbin och generatorn gör el.'};
 
 EXP.klimatsteg={typ:'ordning',namn:'Strålningsbalansen',
@@ -8359,6 +8370,1636 @@ EXP.kraftprov={
     }};
   }
 };
+/* Bygg en atomkärna – protoner och neutroner läggs till och tas bort med knappar. Skylten visar det kemiska tecknet med atommassan
+   uppe till vänster och atomnumret nere till vänster, som i häftet. Lärarens ord: atomnummer, atommassa, isotoper, stabila och
+   instabila isotoper, «faller sönder», betasönderfall.
+   Förenklingar:
+   – Bara de stabila isotoperna från väte till neon räknas som stabila. Alla andra kombinationer visas som instabila, också sådana
+     som knappt hinner finnas till (till exempel helium-2). Hur fort de faller sönder visas inte.
+   – Sönderfallet visas bara för kol-14 och tritium (betasönderfall). Antineutrinon ritas inte.
+   – Kärnan blinkar till i gult när neutronen omvandlas. Det är bara en markering. Ingen gammavåg ritas, för just kol-14 och
+     tritium skickar inte ut någon gammastrålning.
+   – Atomen ritas alltid med lika många elektroner som protoner. Direkt efter ett betasönderfall saknar den nya atomen egentligen
+     en elektron en kort stund.
+   – Kärnan ritas platt, och mycket större än den är jämfört med elektronskalen. */
+EXP.karnbygge={
+  namn:'Bygg en atomkärna',
+  intro:'Här bygger du atomkärnor av protoner och neutroner. Skylten visar vilket grundämne det blir, och om isotopen är stabil. Elektronerna är alltid lika många som protonerna.',
+  steg:[
+    'Bygg helium: två protoner och två neutroner.',
+    'Bygg vätets tre isotoper: en proton med noll, en och två neutroner.',
+    'Bygg kol-14: sex protoner och åtta neutroner.',
+    'Tryck på knappen Låt kärnan falla sönder. Se vad kol-14 blir.'],
+  fraga:['Vad skiljer två isotoper av samma grundämne?',
+    ['Antalet neutroner','Antalet protoner','Antalet elektroner','Antalet elektronskal'],
+    'Isotoper är atomer av samma grundämne, men med olika många neutroner. Labbet förenklar. Alla kärnor som inte är stabila faller sönder, olika fort.'],
+  bygg(api){
+    const AX=160, AY=178, R=14, D=26, RK=88, RL=116;      // atomens mitt, nukleonens radie, avstånd mellan platserna, skalens radier
+    const EX=40, EY=296;                                   // hit pekar elektronens spår vid ett betasönderfall
+    const T1=.9;                                           // så länge lyser neutronen innan den omvandlas
+    const ROD='#E5484D', LROD='#FF9A9A', GRA='#A9B4C2', BLA='#7CC6FE', GRON='#6FD68A', GUL='#FFC95C', VIT='#EEF3F7', DOV='#9DAFC4';
+    const FET='700 16px "Atkinson Hyperlegible", Verdana, sans-serif';
+    const F_STATUS='700 18px "Atkinson Hyperlegible", Verdana, sans-serif';
+    const F_TAL='700 30px Lexend, sans-serif', F_TECKEN='700 76px Lexend, sans-serif', F_NAMN='600 30px Lexend, sans-serif';
+
+    const AMNE=[null,
+      {t:'H', n:'Väte',     det:'Det är väte.'},
+      {t:'He',n:'Helium',   det:'Det är helium.'},
+      {t:'Li',n:'Litium',   det:'Det är litium.'},
+      {t:'Be',n:'Beryllium',det:'Det är beryllium.'},
+      {t:'B', n:'Bor',      det:'Det är bor.'},
+      {t:'C', n:'Kol',      det:'Det är kol.'},
+      {t:'N', n:'Kväve',    det:'Det är kväve.'},
+      {t:'O', n:'Syre',     det:'Det är syre.'},
+      {t:'F', n:'Fluor',    det:'Det är fluor.'},
+      {t:'Ne',n:'Neon',     det:'Det är neon.'}];
+    /* stabila isotoper, atommassan per atomnummer */
+    const STABILA={1:[1,2],2:[3,4],3:[6,7],4:[9],5:[10,11],6:[12,13],7:[14,15],8:[16,17,18],9:[19],10:[20,21,22]};
+    const stabil=(z,n)=>STABILA[z].includes(z+n);
+    /* vätets tre isotoper har egna namn (index = antal neutroner) */
+    const VATE=[
+      {namn:'Vanligt väte',kallas:'Kallas vanligt väte',tips:'Det här är vanligt väte. Kärnan är bara en proton.',
+        exakt:'Ställ in 1 vid Protoner och 0 vid Neutroner.'},
+      {namn:'Deuterium',kallas:'Kallas deuterium',tips:'Det här är deuterium. Kärnan har en proton och en neutron.',
+        exakt:'Ställ in 1 vid Protoner och 1 vid Neutroner.'},
+      {namn:'Tritium',kallas:'Kallas tritium',tips:'Det här är tritium. Kärnan har en proton och två neutroner. Tritium är radioaktivt.',
+        exakt:'Ställ in 1 vid Protoner och 2 vid Neutroner.'}];
+    /* betasönderfall som labbet visar (nyckel: protoner|neutroner) */
+    const BETA={
+      '6|8':{fore:'Förut: kol-14',
+        slut:'Elektronen sköts bort. Det är betastrålning. Atomnumret ökade med 1. Atommassan ändrades inte. Kol-14 blev kväve-14.'},
+      '1|2':{fore:'Förut: tritium',
+        slut:'Elektronen sköts bort. Det är betastrålning. Atomnumret ökade med 1. Atommassan ändrades inte. Tritium blev helium-3.'}};
+
+    /* Platserna i kärnan: ett tätt mönster, sorterat inifrån och ut. Kärnan flyttas så att den alltid ligger mitt i atomen. */
+    const PLATS=(()=>{ const p=[];
+      for(let q=-4;q<=4;q++) for(let r=-4;r<=4;r++) p.push([D*(q+r/2), D*r*Math.sqrt(3)/2]);
+      const av=v=>Math.round(Math.hypot(v[0],v[1])*10), vi=v=>Math.atan2(v[1],v[0]);
+      return p.sort((a,b)=>av(a)-av(b) || vi(a)-vi(b)).slice(0,22); })();
+
+    /* Start: litium-7. Då är inget steg redan gjort. */
+    let nukl='pnnpnpn'.split('').map(typ=>({typ,x:0,y:0,tx:0,ty:0,in:1}));
+    let fall=null;                               // pågående eller nyss visat betasönderfall
+    let notis=null;                              // kort besked i bilden när ett tryck inte ändrar något
+    let sistLed='';
+    const sedda=[false,false,false];             // vilka av vätets isotoper som har varit framme under steg 2
+    const Z=()=>nukl.filter(k=>k.typ==='p').length, N=()=>nukl.length-Z();
+    const forsta=()=>[0,1,2,3].find(k=>!api.gjort(k));
+    /* Protoner och neutroner blandas jämnt över platserna, som i lärobokens bilder. Vid ett tryck flyttar sig de andra bara lite.
+       Vid ett sönderfall räknas platserna inte om: neutronen byter färg där den ligger. */
+    function placera(){
+      const z=Z(), a=nukl.length, pp=[], nn=[];
+      let mx=0, my=0, ip=0, jn=0;
+      for(let j=0;j<a;j++){ (Math.floor((j+1)*z/a)>Math.floor(j*z/a) ? pp : nn).push(j); mx+=PLATS[j][0]; my+=PLATS[j][1]; }
+      mx/=a; my/=a;
+      nukl.forEach(k=>{ const j = k.typ==='p' ? pp[ip++] : nn[jn++]; k.tx=PLATS[j][0]-mx; k.ty=PLATS[j][1]-my; });
+    }
+    placera(); nukl.forEach(k=>{ k.x=k.tx; k.y=k.ty; });
+
+    /* ---- avläsningar: fasta bredder, så att raderna aldrig bryts om och flyttar knapparna ---- */
+    api.avlas('z','Atomnummer'); api.avlas('a','Atommassa'); api.avlas('n','Neutroner'); api.avlas('amne','Grundämne'); api.avlas('stab','Isotopen');
+    ['z','a','n'].forEach(k=>{ const e=document.getElementById('m-'+k); if(e) e.parentNode.style.flex='1 1 28%'; });
+    ['amne','stab'].forEach(k=>{ const e=document.getElementById('m-'+k); if(e){ e.parentNode.style.flex='1 1 40%'; e.parentNode.style.minWidth='128px'; } });
+
+    /* ---- reglage: två rader med minus och plus, och knappen för sönderfall ---- */
+    const prick=f=>'<i style="display:inline-block;width:14px;height:14px;border-radius:50%;background:'+f+';margin-right:8px;vertical-align:-1px"></i>';
+    const KST='min-height:60px;font-size:1.05rem;touch-action:manipulation';
+    function rad(typ,farg,flera,en){
+      api.reglage.insertAdjacentHTML('beforeend',
+        '<div class="ctl"><span class="lbl"><span>'+prick(farg)+flera+'</span><output id="kb-ut-'+typ+'">0</output></span>'+
+        '<div class="kp-tva">'+
+          '<button type="button" class="knapp" style="'+KST+'" id="k-'+typ+'minus" data-ctl="'+typ+'minus" aria-label="Ta bort en '+en+'">− Ta bort</button>'+
+          '<button type="button" class="knapp" style="'+KST+'" id="k-'+typ+'plus" data-ctl="'+typ+'plus" aria-label="Lägg till en '+en+'">+ Lägg till</button>'+
+        '</div></div>');
+      document.getElementById('k-'+typ+'minus').onclick=()=>{ ljudKlick(); andra(typ,-1); };
+      document.getElementById('k-'+typ+'plus').onclick=()=>{ ljudKlick(); andra(typ,1); };
+    }
+    rad('p',ROD,'Protoner','proton'); rad('n',GRA,'Neutroner','neutron');
+    const sk=api.knapp({id:'sonder',text:'☢️ Låt kärnan falla sönder',primar:true,vid:sonder});
+    if(sk) sk.style.touchAction='manipulation';
+    const utP=document.getElementById('kb-ut-p'), utN=document.getElementById('kb-ut-n');
+
+    /* Förklaringen under bilden byter text vid varje tryck. Rutan får fast höjd, så att inget hoppar.
+       6,4em rymmer tre rader på en mobil. Så långa är de längsta meningarna här. */
+    const tipsruta=document.getElementById('tips'); if(tipsruta) tipsruta.style.minHeight='6.4em';
+
+    /* Ett tryck som inte ändrar något får ett kort besked i bilden och en hel mening i förklaringsrutan. */
+    function sag(kort,text){ notis={text:kort,t:0}; api.tips(text); }
+
+    /* ---- lägga till och ta bort ---- */
+    function andra(typ,d){
+      if(fall && fall.t<fall.tLas) return;                 // mitt i ett sönderfall: vänta tills det syns färdigt
+      const z=Z(), n=N();
+      if(typ==='p' && d>0 && z>=10){ sag('Labbet slutar vid neon.','Labbet slutar vid neon, som har 10 protoner.'); return; }
+      if(typ==='p' && d<0 && z<=1){ sag('Minst en proton behövs.','En atomkärna har alltid minst en proton.'); return; }
+      if(typ==='n' && d>0 && n>=12){ sag('Högst 12 neutroner får plats.','Labbet har plats för högst 12 neutroner.'); return; }
+      if(typ==='n' && d<0 && n<=0){ sag('Inga neutroner kvar.','Det finns inga neutroner kvar att ta bort.'); return; }
+      fall=null; notis=null;
+      if(d>0){
+        const ny={typ,x:0,y:0,tx:0,ty:0,in:0};
+        nukl.push(ny); placera();
+        const l=Math.hypot(ny.tx,ny.ty);                    // den nya kommer in utifrån, åt det håll där den ska sitta
+        if(lugn()){ ny.x=ny.tx; ny.y=ny.ty; ny.in=1; }
+        else if(l<1){ ny.x=0; ny.y=-150; }
+        else { ny.x=ny.tx/l*150; ny.y=ny.ty/l*150; }
+      } else {
+        nukl.splice(nukl.map(k=>k.typ).lastIndexOf(typ),1); placera();
+      }
+      const z2=Z(), n2=N();
+      let text;
+      if(z2===1 && n2<=2) text=VATE[n2].tips;
+      else if(typ==='p') text='Atomnumret är '+z2+'. '+AMNE[z2].det+' Antalet protoner är atomnumret. Det bestämmer vilket grundämne det är.';
+      else text='Atommassan är '+(z2+n2)+'. Atommassan är protoner plus neutroner. Det är samma grundämne, men en annan isotop.';
+      const fore=forsta();
+      kolla();
+      api.tips(text, forsta()!==fore);                      // blev ett steg klart läser motorn upp slutsatsen i stället
+    }
+
+    /* ---- knappen Låt kärnan falla sönder ---- */
+    function sonder(){
+      if(fall && fall.t<fall.tLas) return;
+      fall=null;
+      const z=Z(), n=N(), b=BETA[z+'|'+n];
+      if(stabil(z,n)){ sag('Kärnan är stabil. Den faller inte sönder.','Den här kärnan är stabil. Den starka kärnkraften håller ihop den. Den faller inte sönder.'); return; }
+      if(!b){ sag('Labbet visar bara hur kol-14 och tritium faller sönder.','Den här kärnan är instabil. Den faller sönder av sig själv. Labbet visar bara hur kol-14 och tritium faller sönder.'); return; }
+      notis=null;
+      let i=-1, bast=-1e9;                                  // neutronen längst ner till vänster: därifrån syns elektronen bäst
+      nukl.forEach((k,j)=>{ if(k.typ==='n'){ const v=k.ty-k.tx; if(v>bast){ bast=v; i=j; } } });
+      fall={t:0,i,b,bytt:false,sagt:false,steg4:forsta()===3 && z===6 && n===8,sx:0,sy:0,l:1,tLas:99,tSag:99,fart:lugn()?110:170};
+      api.peka(null);
+      api.tips('Betasönderfall. En neutron omvandlas till en proton och en elektron.');
+    }
+
+    /* ---- stegen, ett i taget ---- */
+    function kolla(){
+      const z=Z(), n=N(), i=forsta();
+      if(i===0 && z===2 && n===2)
+        api.klar(0,'Du byggde helium-4. Två protoner ger atomnumret 2. Två protoner plus två neutroner ger atommassan 4.');
+      else if(i===1 && z===1 && n<=2){
+        sedda[n]=true;
+        if(sedda[0] && sedda[1] && sedda[2])
+          api.klar(1,'Du har byggt vätets tre isotoper: vanligt väte, deuterium och tritium. Alla har en proton. Bara antalet neutroner är olika.');
+      } else if(i===2 && z===6 && n===8)
+        api.klar(2,'Du byggde kol-14. Atomnumret är 6 och atommassan är 14. Kol-14 är en instabil isotop. Den är radioaktiv.');
+      ledning();
+    }
+
+    /* ---- hjälpstegen och pekaren. Hjälpen sätts om bara när läget ändras, annars börjar den om vid varje tryck. ---- */
+    function ledning(){
+      const z=Z(), n=N(), i=forsta();
+      if(i===undefined){ api.peka(null); return; }
+      let mal, nyckel, hjalp;
+      if(i===0){
+        mal=[2,2]; nyckel='0';
+        hjalp=['Helium har atomnumret 2. Det betyder två protoner.',
+          'Du ska ha två röda protoner och två grå neutroner.',
+          'Tryck på plus och minus. Det ska stå 2 vid Protoner och 2 vid Neutroner.'];
+      } else if(i===1){
+        const kvar=[0,1,2].filter(k=>!sedda[k]).sort((a,b)=>Math.abs(a-n)-Math.abs(b-n));
+        const m=kvar.length ? kvar[0] : 0;
+        mal=[1,m]; nyckel='1|'+m;
+        hjalp=['Alla väteatomer har en enda proton.',
+          'Ha kvar en proton. Ändra bara antalet neutroner.',
+          VATE[m].exakt];
+      } else if(i===2){
+        mal=[6,8]; nyckel='2';
+        hjalp=['Kol har atomnumret 6. Atommassan ska bli 14.',
+          'Sex protoner ger kol. Fjorton minus sex är åtta neutroner.',
+          'Tryck på plus och minus. Det ska stå 6 vid Protoner och 8 vid Neutroner.'];
+      } else if(z===6 && n===8){
+        mal=null; nyckel='3|kol14';
+        hjalp=['Kol-14 är instabilt. Låt det falla sönder.',
+          'Knappen finns under knapparna för protoner och neutroner.',
+          'Tryck på knappen Låt kärnan falla sönder.'];
+      } else {
+        mal=[6,8]; nyckel='3|bygg';
+        hjalp=['Du behöver ha kol-14 framme igen.',
+          'Kol-14 har 6 protoner och 8 neutroner.',
+          'Ställ in 6 vid Protoner och 8 vid Neutroner. Tryck sedan på knappen Låt kärnan falla sönder.'];
+      }
+      if(fall && !fall.sagt) api.peka(null);
+      else if(!mal) api.peka('sonder');
+      else api.peka(z!==mal[0] ? (z<mal[0]?'pplus':'pminus') : n!==mal[1] ? (n<mal[1]?'nplus':'nminus') : null);
+      if(nyckel!==sistLed){ sistLed=nyckel; api.hint(hjalp); }
+    }
+    ledning();
+    api.tips('Det här är litium-7. Tryck på plus och minus, och se hur atomen ändras.',true);
+
+    /* ---- ritdelar ---- */
+    function proton(c,x,y,r){
+      G.klot(c,x,y,r,ROD); G.cirkel(c,x,y,r,null,'rgba(5,10,17,.6)',1.5);
+      const s=r*.43; G.linje(c,x-s,y,x+s,y,'#FFFFFF',r>10?3:2); G.linje(c,x,y-s,x,y+s,'#FFFFFF',r>10?3:2);
+    }
+    function neutron(c,x,y,r){ G.klot(c,x,y,r,GRA); G.cirkel(c,x,y,r,null,'rgba(5,10,17,.6)',1.5); }
+    function elektron(c,x,y,r){
+      G.klot(c,x,y,r,BLA); G.cirkel(c,x,y,r,null,'rgba(5,10,17,.6)',1.2);
+      G.linje(c,x-r*.5,y,x+r*.5,y,'#0B1220',2);
+    }
+    function skal(c,radie,antal,vinkel){
+      G.cirkel(c,AX,AY,radie,null,'rgba(124,198,254,.32)',1.5);
+      for(let k=0;k<antal;k++){ const a=vinkel+k*2*Math.PI/antal; elektron(c,AX+Math.cos(a)*radie,AY+Math.sin(a)*radie,6.5); }
+    }
+    function skylt(c,z,n,st){
+      const a=z+n, A=AMNE[z], farg=st?GRON:GUL, efter=fall && fall.bytt;
+      G.bricka(c,326,12,304,296,{farg});
+      G.text(c,'atommassa',452,58,{a:'right',font:FET,f:VIT});
+      G.text(c,String(a),498,76,{a:'right',font:F_TAL,f:VIT});
+      G.text(c,'atomnummer',452,112,{a:'right',font:FET,f:LROD});
+      G.text(c,String(z),498,130,{a:'right',font:F_TAL,f:LROD});
+      if(efter){
+        G.text(c,'ändrades inte',452,77,{a:'right',font:FET,f:GRON});
+        G.text(c,'ökade med 1',452,131,{a:'right',font:FET,f:GRON});
+      }
+      G.text(c,A.t,508,130,{font:F_TECKEN,f:'#FFFFFF'});
+      G.text(c,A.n+'-'+a,478,180,{a:'center',font:F_NAMN,f:VIT});
+      const under = efter ? fall.b.fore : (z===1 && n<=2) ? VATE[n].kallas : '';
+      if(under) G.text(c,under,478,205,{a:'center',font:FET,f:'#9FF0FF'});
+      G.rund(c,344,222,268,68,14,st?'rgba(111,214,138,.15)':'rgba(255,201,92,.15)',farg,2.5);
+      G.text(c,st?'Stabil isotop.':'Instabil isotop.',478,250,{a:'center',font:F_STATUS,f:farg});
+      G.text(c,st?'Den faller inte sönder.':'Den är radioaktiv.',478,274,{a:'center',font:F_STATUS,f:farg});
+    }
+    /* Under steg 2: tre brickor som visar vilka av vätets isotoper som är byggda. */
+    function vatebrickor(c){
+      c.font=FET;
+      const rubrik='Vätets isotoper:', bredd=VATE.map(v=>c.measureText(v.namn).width+16);
+      const total=c.measureText(rubrik).width+10+bredd.reduce((s,b)=>s+b+8,0)-8;
+      let x=320-total/2;
+      G.text(c,rubrik,x,343,{font:FET,f:VIT}); x+=c.measureText(rubrik).width+10;
+      c.font=FET;
+      VATE.forEach((v,k)=>{
+        G.etikett(c,v.namn,x,342,{a:'left',font:FET,f:sedda[k]?'#0B1220':DOV,bg:sedda[k]?GRON:'rgba(5,10,17,.86)',kant:sedda[k]?GRON:'#55667A'});
+        x+=bredd[k]+8;
+      });
+    }
+
+    return {rita(c,t,dt){
+      /* ---- sönderfallets tidslinje ---- */
+      if(fall){
+        fall.t+=dt;
+        if(!fall.bytt && fall.t>=T1){
+          const k=nukl[fall.i]; k.typ='p'; fall.bytt=true;
+          fall.sx=AX+k.x; fall.sy=AY+k.y; fall.l=Math.max(1,Math.hypot(EX-fall.sx,EY-fall.sy));
+          fall.tLas=T1+(fall.l+70)/fall.fart+.2; fall.tSag=fall.tLas+2.2;
+          if(fall.steg4) fall.tLas=fall.tSag;                  // sista steget: knapparna väntar tills slutsatsen är sagd
+          pip(300,.22,'triangle',.04);
+        }
+        if(!fall.sagt && fall.t>=fall.tSag){
+          fall.sagt=true;
+          if(fall.steg4){ api.tips(fall.b.slut,true); api.klar(3,fall.b.slut); }
+          else api.tips(fall.b.slut);
+          ledning();
+        }
+      }
+      if(notis && (notis.t+=dt)>5) notis=null;
+      const z=Z(), n=N(), a=z+n, st=stabil(z,n), farg=st?GRON:GUL, i=forsta();
+
+      api.satt('z',String(z)); api.satt('a',String(a)); api.satt('n',String(n));
+      api.satt('amne',AMNE[z].n); api.satt('stab',st?'Stabil':'Instabil');
+      if(utP && utP.textContent!==String(z)) utP.textContent=String(z);
+      if(utN && utN.textContent!==String(n)) utN.textContent=String(n);
+
+      /* ---- bilden ---- */
+      G.scen(c,{topp:'#080D14',botten:'#111B24',rutnat:26,vinjett:true});
+
+      /* elektronskalen: 2 i det innersta, resten i nästa. Lika många elektroner som protoner. */
+      const snurr=lugn()?0:t;
+      skal(c,RK,Math.min(2,z),-.6+snurr*.3);
+      if(z>2) skal(c,RL,z-2,.4-snurr*.2);
+
+      /* kärnan */
+      let radie=0; nukl.forEach(k=>{ radie=Math.max(radie,Math.hypot(k.tx,k.ty)+R); });
+      if(!st) G.glod(c,AX,AY,radie+30,GUL,lugn()?.26:.24+.06*Math.sin(t*2.4));
+      if(fall && fall.bytt && !lugn()){                       // kort gult sken i samma ögonblick som neutronen omvandlas
+        const k=(fall.t-T1)/.8;
+        if(k<1){
+          G.glod(c,AX,AY,radie+60,'#FFE082',(1-k)*.9);
+        }
+      }
+      const f=lugn()?1:1-Math.exp(-dt*13);
+      nukl.forEach((k,j)=>{
+        k.x+=(k.tx-k.x)*f; k.y+=(k.ty-k.y)*f; k.in=Math.min(1,k.in+dt*5);
+        const sk=(!st && !lugn()) ? .9 : 0;                    // en instabil kärna skakar lite
+        const x=AX+k.x+Math.sin(t*7+j*2.1)*sk, y=AY+k.y+Math.cos(t*6+j*1.7)*sk;
+        c.save(); c.globalAlpha=k.in;
+        if(k.typ==='p') proton(c,x,y,R); else neutron(c,x,y,R);
+        c.restore();
+      });
+
+      /* betasönderfallet */
+      if(fall){
+        const k=nukl[fall.i];
+        if(!fall.bytt){                                        // neutronen som ska omvandlas pekas ut
+          const p=lugn()?0:Math.sin(fall.t*12)*1.5;
+          G.cirkel(c,AX+k.x,AY+k.y,R+4+p,null,GUL,3);
+        } else {
+          G.cirkel(c,AX+k.x,AY+k.y,R+4,null,'#FFFFFF',2.5);    // den nya protonen
+          const ux=(EX-fall.sx)/fall.l, uy=(EY-fall.sy)/fall.l, s=(fall.t-T1)*fall.fart;
+          const x0=fall.sx+ux*(R+5), y0=fall.sy+uy*(R+5);
+          if(s<fall.l+70){
+            const sl=clamp(s,R+5,fall.l);
+            G.linje(c,x0,y0,fall.sx+ux*sl,fall.sy+uy*sl,'rgba(124,198,254,.6)',2.5,[6,6]);
+            if(s>R){ G.glod(c,fall.sx+ux*s,fall.sy+uy*s,18,BLA,.7); elektron(c,fall.sx+ux*s,fall.sy+uy*s,6.5); }
+          } else G.pil(c,x0,y0,EX,EY,BLA,3);
+          G.etikett(c,'Elektron',12,324,{a:'left',f:BLA,kant:BLA,font:FET});
+        }
+      }
+
+      /* teckenförklaring */
+      proton(c,24,24,9); G.text(c,'Proton',38,29,{font:FET,f:VIT});
+      neutron(c,112,24,9); G.text(c,'Neutron',126,29,{font:FET,f:VIT});
+      elektron(c,212,24,6.5); G.text(c,'Elektron',224,29,{font:FET,f:VIT});
+
+      skylt(c,z,n,st);
+
+      /* raden längst ner: vad som händer just nu */
+      if(fall && !fall.bytt) G.etikett(c,'En neutron omvandlas till en proton och en elektron.',350,342,{f:VIT,kant:GUL,font:FET});
+      else if(fall) G.etikett(c,'Elektronen sköts bort. Det är betastrålning.',350,342,{f:VIT,kant:BLA,font:FET});
+      else if(notis) G.etikett(c,notis.text,320,342,{f:VIT,kant:farg,font:FET});
+      else if(i===1) vatebrickor(c);
+      else G.etikett(c,z+(z===1?' proton + ':' protoner + ')+n+(n===1?' neutron':' neutroner')+' = atommassa '+a,320,342,{f:VIT,kant:farg,font:FET});
+    }};
+  }
+};
+/* Reaktorn – kärnklyvning (fission), kedjereaktion, styrstavar, moderator och hur värmen blir el.
+   Förenklingar (introt säger kort att bilden är förenklad):
+   – Effekten följer en jämn modell och inte slumpen. Stavar som är minst 60 % inne ger ingen kedjereaktion. Dras de upp
+     mer ger varje läge en egen jämviktseffekt, 2 procentenheter per procent, och effekten går dit med lite tröghet.
+     I en riktig reaktor är det temperaturen som bromsar, så att effekten lägger sig på en ny nivå när stavarna flyttas.
+   – Neutroner och klyvningar ritas som en bild av effekten. Vid jämn drift får en av de två eller tre nya neutronerna
+     klyva en ny kärna, och resten fångas in av styrstavarna. När effekten växer får fler klyva, när den minskar färre.
+   – Bilden visar 64 urankärnor. En kluven kärna byts mot en ny efter ett par sekunder, annars tar bränslet slut i bilden.
+   – Nya neutroner ritas snabba och bromsas sedan av vattnet. De som fångas in av en stav ritas snabba hela vägen.
+   – En stoppad reaktor ger ingen resteffekt här. Över 100 % effekt skjuts stavarna in automatiskt.
+   Reglaget är ett vanligt reglage under bilden. Man drar inte i duken. */
+
+EXP.reaktor={
+  namn:'Reaktorn',
+  intro:'Här är en kärnreaktor i genomskärning. De gröna kulorna är urankärnor, uran-235. Du skjuter in neutroner och styr med styrstavarna. Bilden är förenklad. I en riktig reaktor klyvs ofantligt många kärnor varje sekund.',
+  steg:[
+    'Tryck på Skjut in en neutron. Se en urankärna klyvas.',
+    'Dra upp styrstavarna. Skjut in en neutron igen och se kedjereaktionen växa.',
+    'Ställ styrstavarna så att effekten hamnar i det gröna fältet. Håll den där i fyra sekunder.',
+    'Stoppa reaktorn. Skjut in styrstavarna helt.'],
+  fraga:['Vad gör styrstavarna i reaktorn?',
+    ['De fångar in neutroner','De bromsar neutronerna','De kyler ångan till vatten','De klyver urankärnorna'],
+    'Styrstavarna fångar in neutroner. Med dem styr man hur fort kedjereaktionen går. Skjuts de in helt stannar reaktorn.'],
+  bygg(api){
+    const FET='700 15px "Atkinson Hyperlegible", Verdana, sans-serif';
+    const STOR='700 17px "Atkinson Hyperlegible", Verdana, sans-serif';
+    const URAN='#A8E85C', BIT1='#FFA552', BIT2='#C99BFF', NEU='#FFF7D6';
+    const GRON='#6FD68A', GUL='#FFC95C', ROD='#FF8A8A', BLA='#7CC6FE', GRA='#9DAFC4', STAL='#A9BACB';
+
+    /* ---- mått i duken ---- */
+    const TX=14, TY=58, TW=296, TH=290, VY=86;                    // tanken och vattenytan
+    const STAV=[100,172,244], SB=12, TOPP=92, BOTTEN=308;         // styrstavarna: mitt, bredd, spetsens läge vid 0 % och 100 %
+    const KOL=[52,76,124,148,196,220,268,292], RAD0=110, RADD=26, RADER=8, KR=9;
+    const MYN=[3,RAD0+3*RADD];                                    // mynningen där neutronen skjuts in
+
+    /* ---- modellen ---- */
+    const GRANS=60;                 // stavar minst så här långt inne: kedjereaktionen dör ut
+    const LAGOM=[35,65], VARMT=100; // det gröna fältet, och gränsen för automatiskt snabbstopp
+    const FRO=6, RV=1.2, TNED=.8;   // startnivå när kedjereaktionen tar fart, tillväxt per sekund, tröghet nedåt i sekunder
+    const REGEN=2.2, HALL=4;        // en kluven kärna byts mot en ny, och så länge ska effekten ligga i det gröna
+
+    let sMal=80, sv=80, snabb=false;          // stavarnas mål (reglaget) och verkliga läge, procent inskjutna
+    let P=0, tid=0;                           // effekt i procent
+    let harKluvit=false, ensam=false, varIgang=false, auto=false, efterAuto=false, autoTid=0, sistKlyv=-99;
+    let gronTid=0, klarTid=-99, tomTid=0, rotTid=0, nMedel=0, nTid=0, vinkel=0, anga=0, bubbla=0;
+    let sistTips='', sistLed='', sistVisad='', hjalpTid=0, dodTid=-99;
+
+    const karnor=[];
+    for(let r=0;r<RADER;r++) for(const x of KOL) karnor.push({x, y:RAD0+r*RADD, kluven:-1, traff:-1, darr:.26, vink:0, bokad:false, skott:false});
+    const neutroner=[], ringar=[];
+    const BUB=[];
+    for(let b=0;b<24;b++) BUB.push({x:KOL[(b%4)*2]-8+Math.random()*40, v:slump(34,60), f:Math.random()*300, r:slump(1.8,3.4)});
+
+    const jamviktFor = s => s>=GRANS ? 0 : (GRANS-s)*2 + (s<=10 ? 5 : 0);   // 10 % inne eller mindre: över gränsen, så att det blir snabbstopp
+    const jamvikt = () => jamviktFor(sv);
+    const spets   = () => TOPP+(BOTTEN-TOPP)*sv/100;
+    const forsta  = () => [0,1,2,3].find(k=>!api.gjort(k));
+    const iGront  = () => P>=LAGOM[0] && P<=LAGOM[1];
+    const iStav   = (x,y) => y<=spets() && STAV.some(xs=>Math.abs(x-xs)<=SB/2);
+    const barare  = () => neutroner.filter(n=>n.ode==='k').length + karnor.filter(k=>k.traff>=0).length;   // de som för kedjan vidare
+    const malK    = () => { if(P<=0) return 0; const a=P*(lugn()?.05:.08); return jamvikt()>0 ? Math.max(1,Math.round(a)) : Math.floor(a); };
+
+    /* Korsar sträckan en stav där staven är inskjuten? */
+    function sparrad(x0,y0,x1,y1){
+      const sp=spets()+8, dx=x1-x0, b=SB/2+1;
+      for(const xs of STAV){
+        if(dx===0){ if(Math.abs(x0-xs)<=b && Math.min(y0,y1)<sp) return true; continue; }
+        const ua=(xs-b-x0)/dx, ub=(xs+b-x0)/dx, u0=Math.max(0,Math.min(ua,ub)), u1=Math.min(1,Math.max(ua,ub));
+        if(u0>u1) continue;
+        if(Math.min(y0+u0*(y1-y0),y0+u1*(y1-y0))<sp) return true;
+      }
+      return false;
+    }
+    /* Går sträckan för nära en annan hel kärna? Då ser det ut som om neutronen flyger rakt igenom den. */
+    function nara(x0,y0,x1,y1,utom){
+      const dx=x1-x0, dy=y1-y0, l2=dx*dx+dy*dy||1;
+      for(let i=0;i<karnor.length;i++){
+        const k=karnor[i]; if(i===utom || k.kluven>=0) continue;
+        const u=((k.x-x0)*dx+(k.y-y0)*dy)/l2; if(u<=.05 || u>=1) continue;
+        const px=x0+u*dx-k.x, py=y0+u*dy-k.y;
+        if(px*px+py*py<144) return true;
+      }
+      return false;
+    }
+    /* En hel kärna som neutronen kan nå utan att korsa en stav. Helst en granne. */
+    function valjKarna(x,y){
+      const nara_=[], langre=[], nod=[];
+      karnor.forEach((k,i)=>{
+        if(k.kluven>=0 || k.traff>=0 || k.bokad) return;
+        const d=Math.hypot(k.x-x,k.y-y);
+        if(d<16 || d>96 || sparrad(x,y,k.x,k.y)) return;
+        if(nara(x,y,k.x,k.y,i)){ nod.push(i); return; }
+        (d<=62 ? nara_ : langre).push(i);
+      });
+      if(nara_.length && (Math.random()<.75 || !langre.length)) return valj(nara_);
+      if(langre.length) return valj(langre);
+      return nod.length ? valj(nod) : -1;
+    }
+    /* Sikta på den inskjutna delen av en stav i närheten. j skiljer syskonen åt, så att de inte flyger samma väg. */
+    function motStav(n,j){
+      const ordn=STAV.slice().sort((a,b)=>Math.abs(a-n.x)-Math.abs(b-n.x));
+      const xs=ordn[j%2===1 ? 1 : 0], tecken=(n.tecken=n.tecken||valj([-1,1]));
+      const flytt=[RADD,-RADD,2*RADD][j%3]*tecken;
+      n.ode='s'; n.mal=-1; n.tx=xs; n.ty=clamp(n.y+flytt,VY+2,spets()-4);
+    }
+    function skicka(x,y,vill,j,tecken){
+      const n={x,y,tx:x,ty:y,ode:vill,mal:-1,alder:0,inskjuten:false,sakta:P<=0,ux:0,uy:0,v:0,tecken};
+      if(vill==='k'){
+        const i=valjKarna(x,y);
+        if(i>=0){ n.mal=i; karnor[i].bokad=true; n.tx=karnor[i].x; n.ty=karnor[i].y; }
+        else n.ode='s';
+      }
+      if(n.ode==='s') motStav(n,j);
+      neutroner.push(n);
+    }
+    /* Kärnan klyvs: två mindre kärnor och två eller tre nya neutroner. */
+    function klyv(i){
+      const k=karnor[i]; k.kluven=0; k.bokad=false; k.skott=false;
+      harKluvit=true;
+      if(P<FRO && jamvikt()>0){ P=FRO; efterAuto=false; }      // stavarna är uppdragna: kedjereaktionen tar fart
+      const ens = P<=0 && tid-dodTid>.8;                       // en ensam klyvning, utan kedjereaktion
+      if(ens){ ensam=true; sistKlyv=tid; } else if(P>0) ensam=false;
+      const antal = Math.random()<.5 ? 2 : 3;
+      const vill = clamp(malK()-barare(),0,antal);
+      const tecken=valj([-1,1]);
+      for(let j=0;j<antal;j++) skicka(k.x,k.y, j<vill?'k':'s', j, tecken);
+      if(ens) api.pip(300,.2,'triangle',.05);
+      if(!api.gjort(0)){ klarTid=tid; hjalpTid=0;
+        api.klar(0,'Urankärnan klyvs i två mindre kärnor. Det frigörs neutroner och värme. Det kallas kärnklyvning, eller fission.'); }
+    }
+    /* Kedjan ska inte dö av en slump (till exempel när en stav sänks rakt över den enda neutronen). */
+    function nyGnista(){
+      const hela=blanda(karnor.map((k,i)=>i).filter(i=>karnor[i].kluven<0 && karnor[i].traff<0 && !karnor[i].bokad));
+      for(const i of hela){
+        const k=karnor[i], a=slump(0,Math.PI*2), x=k.x+Math.cos(a)*22, y=k.y+Math.sin(a)*22;
+        if(iStav(x,y) || sparrad(x,y,k.x,k.y) || x<TX+8 || x>TX+TW-8 || y<VY+6 || y>BOTTEN+4) continue;
+        k.bokad=true;
+        neutroner.push({x,y,tx:k.x,ty:k.y,ode:'k',mal:i,alder:.4,inskjuten:false,sakta:false,ux:0,uy:0,v:0});
+        return;
+      }
+    }
+    function skjut(){
+      if(neutroner.filter(n=>n.inskjuten).length>=3) return;
+      let bast=-1, bd=1e9;
+      karnor.forEach((k,i)=>{
+        if(k.kluven>=0 || k.traff>=0 || k.bokad || k.x>KOL[1] || nara(MYN[0],MYN[1],k.x,k.y,i)) return;
+        const d=Math.hypot(k.x-MYN[0],k.y-MYN[1]); if(d<bd){ bd=d; bast=i; }
+      });
+      if(bast<0) return;
+      karnor[bast].bokad=true;
+      neutroner.push({x:MYN[0],y:MYN[1],tx:karnor[bast].x,ty:karnor[bast].y,ode:'k',mal:bast,alder:0,inskjuten:true,sakta:false,ux:1,uy:0,v:75});
+      api.pip(880,.07,'square',.03);
+    }
+
+    /* ---- reglage och avläsningar ---- */
+    api.avlas('s','Styrstavar'); api.avlas('p','Effekt'); api.avlas('n','Neutroner'); api.avlas('k','Kedjereaktion');
+    api.knapp({id:'neutron',text:'Skjut in en neutron',primar:true,vid:()=>{ skjut(); hjalpTid=Math.min(hjalpTid,1.5); ledning(true); }});
+    const stav=api.slider({id:'stavar',etikett:'Styrstavar',min:0,max:100,steg:5,varde:sMal,fmt:v=>v+' % inne',
+      vid:v=>{ sMal=v; snabb=false; if(v<100){ auto=false; autoTid=0; } ledning(true); }});
+    api.knapp({id:'stopp',text:'Snabbstopp',vid:()=>{ stav.set(100); snabb=true; }});
+
+    /* Förklaringen under bilden byter text. Rutan får fast höjd, annars hoppar sidan. Mätarna får fast bredd av samma skäl. */
+    const tipsruta=document.getElementById('tips'); if(tipsruta) tipsruta.style.minHeight='5.6em';
+    ['s','p','n','k'].forEach(k=>{ const e=document.getElementById('m-'+k); if(e && e.parentNode){ e.parentNode.style.minWidth='8.2em'; e.parentNode.style.flex='1 1 8.2em'; } });
+
+    /* ---- hjälpstegen: sätts om bara när läget ändras ---- */
+    const H_NEUTRON='Tryck en gång på Skjut in en neutron.';
+    function ledning(tvinga){
+      const i=forsta(), dod=P<=0, pe=jamviktFor(sMal);
+      const zon = pe<=0 ? 0 : pe<15 ? 1 : pe<LAGOM[0] ? 2 : pe<=LAGOM[1] ? 3 : 4;
+      const nyckel=[i,dod,zon,sMal>=100].join('|');
+      if(!tvinga && nyckel===sistLed) return;
+      sistLed=nyckel;
+      if(i===undefined){ api.peka(null); return; }
+      if(i===0){
+        api.peka('neutron');
+        api.hint(['En neutron kan klyva en urankärna.','Knappen heter Skjut in en neutron. Den finns bland reglagen.',H_NEUTRON]);
+      } else if(i===1){
+        if(zon===0 || (zon===1 && !dod)){
+          api.peka('stavar');
+          api.hint(['Styrstavarna fångar in neutronerna. Nu sitter de för långt in.',
+            'Dra upp styrstavarna. Dra reglaget Styrstavar åt vänster.',
+            'Dra reglaget Styrstavar till 20 %.'+(dod?' Tryck sedan på Skjut in en neutron.':'')]);
+        } else if(dod){
+          api.peka('neutron');
+          api.hint(['Stavarna är uppdragna. Nu behövs en neutron som startar.','Skjut in en ny neutron.',H_NEUTRON]);
+        } else {
+          api.peka(null);
+          api.hint(['Kedjereaktionen växer redan.','Titta på effektmätaren. Den stiger.','Rör ingenting. Vänta tills effekten är över 15 %.']);
+        }
+      } else if(i===2){
+        const sist='Dra reglaget Styrstavar till 35 %.'+(dod?' Tryck sedan på Skjut in en neutron.':' Vänta sedan fyra sekunder.');
+        if(dod && zon>0){
+          api.peka('neutron');
+          api.hint(['Reaktorn är stoppad. Det finns inga neutroner.','Skjut in en ny neutron.',H_NEUTRON]);
+        } else if(zon<3){
+          api.peka('stavar');
+          api.hint(['Effekten ska upp till det gröna fältet.','Dra upp styrstavarna lite. Dra reglaget Styrstavar åt vänster.',sist]);
+        } else if(zon>3){
+          api.peka('stavar');
+          api.hint(['Effekten blir för hög.','Skjut in styrstavarna lite. Dra reglaget Styrstavar åt höger.',sist]);
+        } else {
+          api.peka(null);
+          api.hint(['Stavarna står bra nu.','Effekten går mot det gröna fältet. Det tar några sekunder.',
+            'Rör ingenting. Vänta tills effekten har legat i det gröna fältet i fyra sekunder.']);
+        }
+      } else if(sMal<100){
+        api.peka('stopp');
+        api.hint(['Styrstavarna kan stoppa kedjereaktionen.','Skjut in styrstavarna helt. Då fångar de in alla neutroner.','Tryck på Snabbstopp.']);
+      } else {
+        api.peka(null);
+        api.hint(['Styrstavarna är helt inne.','Kedjereaktionen stannar. Effekten sjunker.','Rör ingenting. Vänta tills effekten är 0 %.']);
+      }
+    }
+    ledning(true);
+
+    /* ---- förklaringen under bilden, med lärarens ord ---- */
+    const T_START='Tryck på Skjut in en neutron.';
+    const T_VAG='En neutron är på väg mot en urankärna.';
+    const T_KLYV='En neutron klyver en urankärna. Det frigörs nya neutroner och värme.';
+    const T_FANGAR='Styrstavarna fångar in de nya neutronerna. Det blir ingen kedjereaktion.';
+    const T_DRAUPP='Dra upp styrstavarna. Då fångar de in färre neutroner.';
+    const T_BEHOVER='Styrstavarna är uppdragna. Nu behövs en neutron som startar. Tryck på Skjut in en neutron.';
+    const T_VAXER='Neutronerna klyver fler kärnor. Det kallas kedjereaktion.';
+    const T_HOG='Effekten blir för hög. Skjut in styrstavarna lite.';
+    const T_VARMT='Nu blir det varmt. Skjut in styrstavarna.';
+    const T_LAG='Kedjereaktionen går jämnt, men effekten är låg. Dra upp styrstavarna lite.';
+    const T_LAGOM=['Effekten är lagom. Styrstavarna fångar in lagom många neutroner.',
+      'Vattnet är moderator. Det bromsar neutronerna, så att de hinner fångas in av nästa urankärna.',
+      'Värmen kokar vatten. Ångan driver turbinen, och generatorn gör el.',
+      'Kondensorn kyler ångan med havsvatten. Då blir ångan vatten igen.'];
+    const T_MINSKAR='Styrstavarna fångar in fler neutroner. Kedjereaktionen minskar.';
+    const T_STANNAR='Styrstavarna fångar in neutronerna. Kedjereaktionen stannar.';
+    const T_STOPPAD='Reaktorn är stoppad. Inga kärnor klyvs.';
+    const T_IGEN='Reaktorn är stoppad. Dra upp styrstavarna och skjut in en ny neutron.';
+    const T_AUTO='Det blev för varmt. Styrstavarna sköts in automatiskt.';
+    const T_AUTO2='Reaktorn är stoppad. Prova igen. Dra inte upp styrstavarna lika långt.';
+    function forklaring(){
+      if(autoTid>0) return T_AUTO;
+      const pe=jamvikt();
+      if(P<=0){
+        if(neutroner.some(n=>n.inskjuten) || karnor.some(k=>k.skott)) return T_VAG;
+        if(!harKluvit) return T_START;
+        if(sMal<GRANS) return T_BEHOVER;
+        if(ensam){ const sedan=tid-sistKlyv; return sedan<2 ? T_KLYV : sedan<7 ? T_FANGAR : forsta()===undefined ? T_STOPPAD : T_DRAUPP; }
+        if(efterAuto) return T_AUTO2;
+        return (forsta()===undefined || forsta()===3) ? T_STOPPAD : T_IGEN;
+      }
+      if(pe<=0) return T_STANNAR;
+      if(iGront() && pe>=LAGOM[0] && pe<=LAGOM[1]) return T_LAGOM[Math.floor(rotTid/6)%T_LAGOM.length];
+      if(P>pe+1.5) return T_MINSKAR;
+      if(P>=85) return T_VARMT;
+      if(P<pe-1.5) return (pe>LAGOM[1] && P>LAGOM[1]) ? T_HOG : T_VAXER;
+      return pe<LAGOM[0] ? T_LAG : T_HOG;
+    }
+    const SKYLT={ ingen:['Ingen kedjereaktion',GRA], vaxer:['Kedjereaktionen växer',GUL], jamnt:['Kedjereaktionen går jämnt',GRON],
+      minskar:['Kedjereaktionen minskar',BLA], stannar:['Kedjereaktionen stannar',BLA], stoppad:['Reaktorn är stoppad',GRA] };
+    const KORT={ ingen:'ingen', vaxer:'växer', jamnt:'går jämnt', minskar:'minskar', stannar:'stannar', stoppad:'stoppad' };
+    function lage(){
+      if(P<=0) return varIgang && sMal>=GRANS ? 'stoppad' : 'ingen';
+      const pe=jamvikt();
+      return pe<=0 ? 'stannar' : P<pe-1.5 ? 'vaxer' : P>pe+1.5 ? 'minskar' : 'jamnt';
+    }
+
+    /* ---- bilden ---- */
+    const rundRuta = (c,x,y,w,h,r) => { c.beginPath(); if(c.roundRect) c.roundRect(x,y,w,h,r); else c.rect(x,y,w,h); };
+    const boll = (c,x,y,r,f) => G.cirkel(c,x,y,r,f,'rgba(8,14,22,.55)',1);
+
+    function ritaKedjan(c){
+      const k=clamp(P/100,0,1.2), igang=P>0;
+      /* ångröret från tanken till turbinen, och vidare ner till kondensorn */
+      G.ror(c,[[TX+TW-2,80],[386,80]],9,'#8796A6');
+      G.ror(c,[[404,128],[404,154]],9,'#8796A6');
+      /* vattnet tillbaka till tanken */
+      G.ror(c,[[358,178],[TX+TW-2,178]],8,'#3E79B8');
+      if(igang){
+        const styrka=.3+.6*Math.min(1,k*1.6);
+        for(let j=0;j<4;j++){ const u=(anga+j*.25)%1;
+          G.cirkel(c,TX+TW+4+u*70,80,3,'rgba(244,248,252,'+styrka+')');
+          G.cirkel(c,404,131+u*22,3,'rgba(244,248,252,'+(styrka*.8)+')'); }
+        for(let j=0;j<3;j++){ const u=(anga*.7+j/3)%1; G.cirkel(c,354-u*40,178,2.6,'rgba(200,228,255,'+styrka+')'); }
+      }
+      /* turbinen */
+      G.cirkel(c,404,102,28,'#0E1722',STAL,2.5);
+      c.save(); c.translate(404,102); c.rotate(vinkel);
+      for(let b=0;b<8;b++){ c.rotate(Math.PI/4); G.poly(c,[[5,-3],[23,-7],[23,3],[5,3]], b===0?GUL:'#C8D5E2'); }
+      c.restore();
+      G.cirkel(c,404,102,5.5,'#5D6A79','#DCE7F0',1.5);
+      /* axeln och generatorn: en magnet som snurrar mellan två spolar */
+      G.metall(c,432,97,26,10,2);
+      G.rund(c,456,76,64,52,9,'#172334',STAL,2);
+      for(let j=0;j<3;j++){ G.linje(c,464+j*4,85,464+j*4,119,'#C98A4B',2.4); G.linje(c,504+j*4,85,504+j*4,119,'#C98A4B',2.4); }
+      c.save(); c.translate(488,102); c.rotate(vinkel);
+      G.rund(c,-11,-5,11,10,2,'#E0564F'); G.rund(c,0,-5,11,10,2,'#4F8FE0');
+      c.restore();
+      /* sladden och lampan */
+      G.ror(c,[[520,102],[548,102],[548,128],[592,128],[592,117]],4,'#C98A4B');
+      if(k>.02) G.glod(c,592,90,20+30*k,'#FFD98A',Math.min(1,.2+k*.8));
+      const lj=Math.min(1,k*1.15), fyll='rgb('+[37+218*lj,56+187*lj,76+120*lj].map(Math.round).join(',')+')';
+      G.cirkel(c,592,90,16,fyll,'#DCE7F0',2);
+      G.linje(c,586,94,592,84,'#8A6A44',1.6); G.linje(c,592,84,598,94,'#8A6A44',1.6);
+      G.metall(c,583,104,18,11,3);
+      /* kondensorn: havsvatten i en slinga kyler ångan */
+      G.rund(c,358,154,94,40,9,'#122033',STAL,2);
+      G.ror(c,[[472,164],[374,164],[374,174],[438,174],[438,184],[472,184]],4,'#4FA3E0');
+      G.pil(c,494,164,478,164,BLA,2.5); G.pil(c,478,184,494,184,BLA,2.5);
+      /* namnen */
+      G.text(c,'Ånga',348,66,{a:'center',font:FET});
+      G.text(c,'Turbin',404,66,{a:'center',font:FET});
+      G.text(c,'Generator',488,66,{a:'center',font:FET});
+      G.text(c,'Lampa',592,66,{a:'center',font:FET});
+      G.text(c,'Kondensor',405,213,{a:'center',font:FET});
+      G.text(c,'Havsvatten',502,179,{font:FET,f:BLA});
+    }
+
+    function ritaTanken(c){
+      const sp=spets(), varm=clamp(P/110,0,1);
+      c.save(); rundRuta(c,TX,TY,TW,TH,16); c.clip();
+      c.fillStyle='#132437'; c.fillRect(TX,TY,TW,VY-TY);                    // ångrummet överst
+      const g=c.createLinearGradient(0,VY,0,TY+TH); g.addColorStop(0,'#195591'); g.addColorStop(1,'#0C2B50');
+      c.fillStyle=g; c.fillRect(TX,VY,TW,TY+TH-VY);                         // vattnet: moderatorn
+      if(varm>0){                                                           // värmen från klyvningarna
+        const v=c.createRadialGradient(172,200,20,172,200,200);
+        v.addColorStop(0,'rgba(255,120,50,'+(.36*varm)+')'); v.addColorStop(1,'rgba(255,120,50,0)');
+        c.fillStyle=v; c.fillRect(TX,VY,TW,TY+TH-VY);
+        c.fillStyle='rgba(236,243,250,'+(.34*varm)+')'; c.fillRect(TX,TY,TW,VY-TY);
+      }
+      G.linje(c,TX,VY,TX+TW,VY,'rgba(190,225,255,.6)',1.5);
+      const nb=Math.round(BUB.length*clamp(P/100,0,1)), hojd=BOTTEN+6-VY;
+      for(let b=0;b<nb;b++){ const q=BUB[b];
+        G.cirkel(c,q.x+Math.sin(bubbla*.05+q.f)*2,BOTTEN+6-((bubbla*q.v/50+q.f)%hojd),q.r,null,'rgba(210,234,255,.55)',1.2); }
+      c.restore();
+
+      /* urankärnorna */
+      for(const k of karnor){
+        if(k.kluven<0){
+          if(k.traff>=0){                                   // träffad: kärnan dras ut innan den klyvs
+            const u=clamp(k.traff/k.darr,0,1);
+            c.save(); c.translate(k.x,k.y); c.rotate(k.vink); c.scale(1+.5*u,1-.2*u); G.klot(c,0,0,KR,'#D9FF8A'); c.restore();
+          } else G.klot(c,k.x,k.y,KR,URAN);
+          continue;
+        }
+        const a=k.kluven, ut=Math.min(1,a/.3)*6.5, ax=Math.cos(k.vink), ay=Math.sin(k.vink);
+        const blek = a<1.3 ? 1 : clamp(1-(a-1.3)/.45,0,1), ny=clamp((a-(REGEN-.45))/.45,0,1);
+        if(blek>0){ c.save(); c.globalAlpha=blek; boll(c,k.x+ax*ut,k.y+ay*ut,5.8,BIT1); boll(c,k.x-ax*ut,k.y-ay*ut,4.8,BIT2); c.restore(); }
+        if(ny>0){ c.save(); c.globalAlpha=ny; boll(c,k.x,k.y,KR,URAN); c.restore(); }
+        if(a<.3){
+          if(lugn()) G.cirkel(c,k.x,k.y,KR+2+a*24,null,'rgba(255,233,168,'+(1-a/.3)+')',2);
+          else G.glod(c,k.x,k.y,26,'#FFE9A8',1-a/.3);
+        }
+      }
+      /* neutronerna: små snabba prickar med svans */
+      for(const n of neutroner){
+        const svans=clamp(n.v*.07,3,15);
+        G.linje(c,n.x-n.ux*svans,n.y-n.uy*svans,n.x,n.y,'rgba(255,247,214,.55)',2.8);
+        G.cirkel(c,n.x,n.y,6.6,'rgba(255,247,214,.24)');
+        G.cirkel(c,n.x,n.y,3.7,NEU,'rgba(40,30,0,.75)',.9);
+      }
+      /* tankens vägg och lock, mynningen för neutronen */
+      G.rund(c,TX,TY,TW,TH,16,null,STAL,4);
+      G.rund(c,TX-3,TY-5,TW+6,9,4,'#5E6C7B',STAL,1.5);
+      G.metall(c,0,MYN[1]-7,TX+5,14,3);
+      G.cirkel(c,TX+4,MYN[1],3,'#0B1220');
+      /* styrstavarna kommer uppifrån */
+      for(const xs of STAV){
+        G.metall(c,xs-SB/2,-6,SB,sp+6,3,{ljus:'#E2E9EF',mork:'#7C8896'});
+        for(let y=sp-18;y>2;y-=26) G.rekt(c,xs-SB/2+1,y,SB-2,3,'rgba(15,24,36,.62)');
+        G.rund(c,xs-SB/2,sp-7,SB,7,3,'#2F3944');
+      }
+      G.rund(c,STAV[0]-14,-6,STAV[2]-STAV[0]+28,13,4,'#5E6C7B',STAL,1.5);
+      /* infångade neutroner: en ring på staven */
+      for(const r of ringar){ const u=r.t/.35; G.cirkel(c,r.x,r.y,3+u*9,null,'rgba(124,198,254,'+(1-u)+')',2.2); }
+      /* namnen */
+      G.etikett(c,'Styrstavar',STAV[1],38,{font:FET,kant:STAL});
+      G.linje(c,40,46,KOL[0]-2,RAD0-KR-1,URAN,1.4,[4,3]);
+      G.etikett(c,'Uran-235',46,38,{font:FET,f:URAN,kant:URAN});
+      G.text(c,'Vatten (moderator)',24,338,{font:FET,f:'#CFE6FF'});
+      G.cirkel(c,213,333,6.6,'rgba(255,247,214,.24)'); G.cirkel(c,213,333,3.7,NEU,'rgba(40,30,0,.75)',.9);
+      G.text(c,'Neutron',224,338,{font:FET,f:NEU});
+    }
+
+    function ritaMataren(c,i){
+      const x0=334, x1=628, y=250, h=30, px=p=>x0+(x1-x0)*clamp(p,0,120)/120;
+      const farg = P>=85 ? ROD : P>LAGOM[1] ? GUL : P>=LAGOM[0] ? GRON : '#9FF0FF';
+      G.text(c,'Effekt',x0,236,{font:STOR});
+      G.digit(c,heltal(P)+' %',x1,237,{a:'right',storlek:22,farg});
+      G.rund(c,x0-3,y-3,x1-x0+6,h+6,9,'#050A11','rgba(157,175,196,.55)',1.5);
+      G.rekt(c,px(0),y,px(LAGOM[0])-px(0),h,'#1A2A3D');
+      G.rekt(c,px(LAGOM[0]),y,px(LAGOM[1])-px(LAGOM[0]),h,'#2C8A4B');
+      G.rekt(c,px(LAGOM[1]),y,px(VARMT)-px(LAGOM[1]),h,'#5E4E1E');
+      G.rekt(c,px(VARMT),y,px(120)-px(VARMT),h,'#7A2626');
+      if(P>0) G.rekt(c,x0,y+h-7,px(P)-x0,7,farg);
+      const mx=px(P);
+      G.linje(c,mx,y-3,mx,y+h+3,'#FFFFFF',3);
+      G.poly(c,[[mx,y-2],[mx-6,y-10],[mx+6,y-10]],'#FFFFFF');
+      G.text(c,'lagom',(px(LAGOM[0])+px(LAGOM[1]))/2,y+h+20,{a:'center',font:STOR,f:GRON});
+      G.text(c,'för varmt',x1,y+h+20,{a:'right',font:STOR,f:ROD});
+      if(i===2 && (gronTid>0 || iGront())){              // så länge har effekten legat i det gröna fältet
+        G.text(c,'Håll kvar',x0,334,{font:STOR});
+        G.stapel(c,x0+90,321,x1-x0-90,15,gronTid/HALL,GRON,{bakgrund:'#050A11'});
+      }
+    }
+
+    function ritaSkylten(c,L){
+      const stopp = autoTid>0;                           // det automatiska snabbstoppet ska synas i bilden också
+      const [txt,farg] = stopp ? ['Automatiskt snabbstopp',ROD] : SKYLT[L], ix=350, iy=23;
+      G.rund(c,330,6,302,34,12,'rgba(5,10,17,.93)',farg,2);
+      if(stopp){ G.poly(c,[[ix,iy-9],[ix+10,iy+8],[ix-10,iy+8]],null,farg,2.5); G.linje(c,ix,iy-3,ix,iy+2,farg,2.5); G.cirkel(c,ix,iy+5.5,1.3,farg); }
+      else if(L==='vaxer') G.pil(c,ix-8,iy+7,ix+7,iy-6,farg,3);
+      else if(L==='jamnt') G.pil(c,ix-9,iy,ix+8,iy,farg,3);
+      else if(L==='minskar' || L==='stannar') G.pil(c,ix-8,iy-7,ix+7,iy+6,farg,3);
+      else if(L==='stoppad') G.rund(c,ix-7,iy-7,14,14,3,farg);
+      else G.cirkel(c,ix,iy,6,null,farg,2.5);
+      G.text(c,txt,370,29,{font:STOR,f:'#EEF3F7',skugga:false});
+    }
+
+    return {rita(c,t,dt){
+      tid+=dt;
+      const Lf=lugn()?.6:1;
+
+      /* ---- stavarna går mot reglagets läge ---- */
+      const fart=(snabb?260:80)*dt;
+      sv+=clamp(sMal-sv,-fart,fart);
+      if(Math.abs(sMal-sv)<.01){ sv=sMal; snabb=false; }
+
+      /* ---- effekten: en jämn modell, stavläget bestämmer vart den är på väg ---- */
+      const pe=jamvikt();
+      if(P>0){
+        if(P>pe) P-=(P-pe)/TNED*dt; else P+=RV*P*(1-P/pe)*dt;
+        if(P>=15) varIgang=true;
+        if(pe<=0 && P<.6){                               // kedjereaktionen har dött ut: stavarna tar de neutroner som är kvar
+          P=0; efterAuto=auto; auto=false; ensam=false; dodTid=tid;
+          neutroner.forEach(n=>{ if(n.ode==='k' && !n.inskjuten){ karnor[n.mal].bokad=false; motStav(n,0); } });
+          ledning(true);
+        }
+      }
+      if(P>=VARMT-.5 && !auto){                           // för varmt (visas som 100 %): automatiskt snabbstopp, och sedan får man försöka igen
+        auto=true; stav.set(100); snabb=true; autoTid=6;
+        sistTips=sistVisad=T_AUTO; hjalpTid=0; api.tips(T_AUTO); api.pip(180,.3,'triangle',.05);
+      }
+      if(autoTid>0) autoTid-=dt;
+
+      /* ---- kärnorna ---- */
+      for(let i=0;i<karnor.length;i++){ const k=karnor[i];
+        if(k.traff>=0){ k.traff+=dt; if(k.traff>=k.darr){ k.traff=-1; klyv(i); } }
+        else if(k.kluven>=0){ k.kluven+=dt; if(k.kluven>=REGEN) k.kluven=-1; }
+      }
+      /* ---- neutronerna ---- */
+      for(let a=neutroner.length-1;a>=0;a--){
+        const n=neutroner[a]; n.alder+=dt;
+        n.v=(n.inskjuten ? 75 : n.ode==='s' ? (n.sakta?70:135) : 45+110*Math.exp(-n.alder/.2))*Lf;
+        const dx=n.tx-n.x, dy=n.ty-n.y, d=Math.hypot(dx,dy), steg=n.v*dt, framme=d<=steg;
+        if(framme){ n.x=n.tx; n.y=n.ty; } else { n.ux=dx/d; n.uy=dy/d; n.x+=n.ux*steg; n.y+=n.uy*steg; }
+        if(iStav(n.x,n.y)){                               // styrstaven fångar in neutronen
+          if(n.mal>=0) karnor[n.mal].bokad=false;
+          ringar.push({x:n.x,y:n.y,t:0}); neutroner.splice(a,1); continue;
+        }
+        if(!framme) continue;
+        if(n.ode==='k'){                                  // neutronen fångas in av urankärnan, som strax klyvs
+          const k=karnor[n.mal]; k.traff=0; k.darr=(P<=0?.5:.26)/Lf; k.vink=slump(0,Math.PI); k.skott=n.inskjuten && P<=0;
+          neutroner.splice(a,1);
+        } else {                                          // staven har dragits upp sedan neutronen siktade
+          const i=barare()<malK() ? valjKarna(n.x,n.y) : -1;
+          if(i>=0){ n.ode='k'; n.mal=i; karnor[i].bokad=true; n.tx=karnor[i].x; n.ty=karnor[i].y; n.alder=.4; }
+          else motStav(n,0);
+        }
+      }
+      for(let a=ringar.length-1;a>=0;a--){ ringar[a].t+=dt; if(ringar[a].t>=.35) ringar.splice(a,1); }
+      if(P>0 && malK()>=1 && barare()===0){ tomTid+=dt; if(tomTid>.3){ tomTid=0; nyGnista(); } } else tomTid=0;
+
+      vinkel+=dt*clamp(P/100,0,1.2)*9*Lf;
+      anga=(anga+dt*(.35+clamp(P/100,0,1.2)*1.1)*Lf)%1000;
+      bubbla+=dt*50*Lf;
+
+      /* ---- uppdragen, ett i taget ---- */
+      const i=forsta();
+      if(i===1 && P>=15 && tid-klarTid>2.5){ klarTid=tid; hjalpTid=0;
+        api.klar(1,'Neutronerna klyver fler kärnor, som frigör nya neutroner. Det kallas kedjereaktion. Vattnet är moderator och bromsar neutronerna.'); }
+      else if(i===2){
+        gronTid = iGront() ? gronTid+dt : Math.max(0,gronTid-dt*2);
+        if(gronTid>=HALL){ klarTid=tid; hjalpTid=0;
+          api.klar(2,'Nu går kedjereaktionen jämnt. Värmen kokar vatten. Ångan driver turbinen, och generatorn gör el.'); }
+      } else if(i===3 && sMal>=100 && sv>=99 && P<3){ hjalpTid=0;
+        api.klar(3,'Inga neutroner klyver kärnor längre. Kedjereaktionen har stannat, och reaktorn är stoppad.'); }
+      ledning(false);
+
+      /* ---- förklaringen och mätarna under bilden ---- */
+      const L=lage();
+      rotTid = (P>0 && iGront() && pe>=LAGOM[0] && pe<=LAGOM[1]) ? rotTid+dt : 0;
+      const visas = tipsruta ? tipsruta.textContent : sistTips;      // har «Jag fastnar» skrivit i rutan? Låt hjälpen stå kvar en stund.
+      if(visas!==sistVisad){ sistVisad=visas; if(visas!==sistTips) hjalpTid=9; }
+      if(hjalpTid>0) hjalpTid-=dt;
+      const tips=forklaring();
+      if(tips!==sistTips && hjalpTid<=0){ sistTips=sistVisad=tips; api.tips(tips,true); }
+      nMedel+=(neutroner.length-nMedel)*Math.min(1,dt*4); nTid-=dt;
+      if(nTid<=0 || neutroner.length<=3){ nTid=.4; api.satt('n',String(neutroner.length<=3 ? neutroner.length : Math.round(nMedel))); }
+      api.satt('s',Math.round(sv)+' % inne');
+      api.satt('p',heltal(P)+' %');
+      api.satt('k',KORT[L]);
+
+      /* ---- bilden ---- */
+      G.scen(c,{topp:'#080D14',botten:'#101A26',rutnat:26,vinjett:true});
+      ritaKedjan(c);
+      ritaTanken(c);
+      ritaMataren(c,i);
+      ritaSkylten(c,L);
+    }};
+  }
+};
+/* Provmotorn – gemensam gång för prov där svaren ges genom att göra (ställa in, skriva tal, placera, peka).
+   Används av Kärnprovet. Kraftprovet (exp/45-kraftprov.js) har samma gång inbyggd och samma panel (kp-…).
+
+   provMotor(api, {id, titel, uppgifter:[fabrik(P), …]}) ger tillbaka {rita}.
+   En fabrik får hjälpobjektet P och lämnar en uppgift:
+     { amne, fraga, ctl(mal), svar(), visaRatt(), ledtrad, facit, hint:[3], rita(c,t,dt),
+       fel?(), pek?:{ner,flytta,upp}, dra?:true, visaFel?:true, titta?:'mening som säger vad bilden visar efter första missen' }
+   svar(): true = rätt, false = inte rätt, text = hon har inte svarat än (räknas inte som försök).
+   visaFel: efter första missen visar bilden vad hennes svar ger (P.visad === 'prov') tills hon rör något.
+   P.visad: null | 'prov' | 'ratt' | 'fel'.  P.tv: sekunder sedan svaret visades. */
+function provMotor(api, cfg){
+  const GUL='#FFC95C', BLA='#7CC6FE', ROSA='#FF6B8A', GRON='#6FD68A', ROD='#FF8080', GRA='#DCE7F0', DOV='#9DAFC4';
+  const FET='700 15px "Atkinson Hyperlegible", Verdana, sans-serif';
+  const STOR='700 17px "Atkinson Hyperlegible", Verdana, sans-serif';
+  const duk = document.getElementById('duk');
+  const UPPG = cfg.uppgifter;
+  let nr=-1, U=null, forsok=0, visad=null, tv=0, slut=false, summa=null;
+  const res=[], amnen=[];
+
+  /* ---- panelen bredvid bilden ---- */
+  const rot = api.reglage;
+  rot.innerHTML =
+    '<div class="kp-ruta"><div class="kp-huvud"><b id="kp-nr"></b><span id="kp-amne"></span></div>'+
+      '<p class="kp-fraga" id="kp-fraga"></p>'+
+      '<button type="button" class="lasknapp" id="kp-las">🔊 Lyssna på frågan</button></div>'+
+    '<div class="kp-ctl" id="kp-ctl"></div>'+
+    '<div class="kp-svar" id="kp-svar" aria-live="polite"></div>'+
+    '<button type="button" class="knapp primar" id="kp-knapp" data-ctl="svara">Svara</button>';
+  const el = id => document.getElementById(id);
+  const knapp = el('kp-knapp');
+  const tipsEl = el('tips'); if(tipsEl) tipsEl.dataset.start = 'Fastnar du? Tryck på Jag fastnar. Det kostar ingenting.';
+  el('kp-las').onclick = () => { if(U) api.las(U.fraga); };
+  knapp.onclick = () => { ljudKlick(); svara(); };
+  el('kp-ctl').addEventListener('input', () => aterstall());
+  el('kp-ctl').addEventListener('click', () => aterstall(), true);
+
+  /* ---- reglage som uppgifterna kan använda ---- */
+  function talruta(mal,o){
+    mal.insertAdjacentHTML('beforeend',
+      '<div class="ctl" data-ctl="'+esc(o.id)+'"><label for="n-'+esc(o.id)+'"><span>'+esc(o.etikett)+'</span></label>'+
+      '<div class="kp-tal"><input id="n-'+esc(o.id)+'" type="text" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="?" aria-label="'+
+        esc(o.etikett+(o.enhetOrd ? ', svara i '+o.enhetOrd : ''))+'">'+(o.enhet ? '<span>'+esc(o.enhet)+'</span>' : '')+'</div></div>');
+    const inp = el('n-'+o.id);
+    inp.addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); svara(); } });
+    return {
+      get(){
+        let s = inp.value.trim().replace(/\s/g,'');
+        if(/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g,'');
+        s = s.replace(',','.').replace(/[^\d.\-]/g,'');
+        return s==='' ? NaN : Number(s);
+      },
+      set(v){ inp.value = heltal(v); }
+    };
+  }
+  /* minus – tal – plus, med stora knappar */
+  function stegare(mal,o){
+    let v = o.varde||0;
+    mal.insertAdjacentHTML('beforeend',
+      '<div class="ctl" data-ctl="'+esc(o.id)+'"><div class="kp-steg"><span class="kp-stegnamn">'+esc(o.etikett)+'</span>'+
+      '<button type="button" class="knapp" id="kp-m-'+esc(o.id)+'" aria-label="En mindre: '+esc(o.etikett)+'">−</button>'+
+      '<output id="kp-v-'+esc(o.id)+'" aria-label="'+esc(o.etikett)+'">'+v+'</output>'+
+      '<button type="button" class="knapp" id="kp-p-'+esc(o.id)+'" aria-label="En till: '+esc(o.etikett)+'">+</button></div></div>');
+    const ut = el('kp-v-'+o.id);
+    const satt = (x,tyst) => { v = clamp(x,o.min||0,o.max); ut.textContent = v; if(!tyst) ljudKlick(); o.vid && o.vid(v); };
+    el('kp-m-'+o.id).onclick = () => satt(v-1);
+    el('kp-p-'+o.id).onclick = () => satt(v+1);
+    return { get:()=>v, set:x=>satt(x,true) };
+  }
+  function visaSvar(klass,rubrik,text){
+    el('kp-svar').innerHTML = '<div class="facit '+klass+'"><b>'+esc(rubrik)+'</b><p>'+esc(text)+'</p></div>';
+  }
+  const lasCtl = () => $$('#kp-ctl input, #kp-ctl button').forEach(e => e.disabled = true);
+
+  /* ---- ritjälp som uppgifterna delar ---- */
+  const rad = (c,text,farg) => G.etikett(c,text,320,346,{f:'#EEF3F7',kant:farg||GUL,font:FET});
+  function prickar(c){
+    const n=UPPG.length, steg=22, x0=320-(n-1)*steg/2;
+    for(let k=0;k<n;k++){
+      const x=x0+k*steg, r=res[k];
+      if(r!==undefined) G.cirkel(c,x,15,6,r===2?GRON:r===1?GUL:ROD);
+      else if(k===nr) G.cirkel(c,x,15,7,'#0B1220','#FFFFFF',2.5);
+      else G.cirkel(c,x,15,5,'rgba(157,175,196,.28)');
+    }
+  }
+  /* Brickor med namn som dras, eller trycks, till rutor i bilden.
+     o: { namn:[…], platser:{nyckel:{s:[x,y], ratt:'namn'}}, hem:[[x,y],…] (en per bricka), bredd, hojd }
+     Ger { pek, rita(c), klar(), ratt(), fel(), visaRatt(), ordning } */
+  function placering(o){
+    const SW=o.bredd||150, SH=o.hojd||34, PL=o.platser;
+    const brickor = blanda(o.namn.slice()).map((n,j)=>({n,hem:o.hem[j],plats:null}));
+    let vald=null, drag=null;
+    const pos = b => drag && drag.b===b ? [drag.x,drag.y] : b.plats ? PL[b.plats].s : b.hem;
+    const iRuta = k => brickor.find(b=>b.plats===k);
+    const lagg = (b,k) => { const annan=iRuta(k); if(annan && annan!==b) annan.plats=b.plats; b.plats=k; };
+    function narmast(x,y,r){
+      let bast=null, bd=r;
+      for(const k in PL){ const d=Math.hypot(x-PL[k].s[0],y-PL[k].s[1]); if(d<bd){ bd=d; bast=k; } }
+      return bast;
+    }
+    function bricka(c,b,p,lyft){
+      let kant=GUL, bg='#1C2A3D';
+      if(visad) kant = b.plats && PL[b.plats].ratt===b.n ? GRON : ROD;
+      else if(vald===b){ kant='#FFFFFF'; bg='#31465F'; }
+      if(lyft) G.skugga(c,p[0],p[1]+SH/2+2,SW*.5,9,.55);
+      G.rund(c,p[0]-SW/2,p[1]-SH/2,SW,SH,10,bg,kant,(vald===b||lyft)?3:2);
+      G.text(c,b.n,p[0],p[1]+5,{a:'center',font:FET,f:'#EEF3F7',skugga:false});
+    }
+    return {
+      ordning: brickor.map(b=>b.n),
+      klar: () => brickor.every(b=>b.plats),
+      ratt: () => brickor.every(b=>b.plats && PL[b.plats].ratt===b.n),
+      fel(){ brickor.forEach(b=>{ if(b.plats && PL[b.plats].ratt!==b.n) b.plats=null; }); vald=null; },
+      visaRatt(){ brickor.forEach(b=>{ b.plats=Object.keys(PL).find(k=>PL[k].ratt===b.n); }); vald=null; },
+      pek:{
+        ner(x,y){
+          const b = brickor.find(b=>{ const p=pos(b); return Math.abs(x-p[0])<=SW/2+6 && Math.abs(y-p[1])<=SH/2+13; });
+          if(b){ const p=pos(b); drag={b,x:p[0],y:p[1],ox:p[0]-x,oy:p[1]-y,sx:x,sy:y,rort:false}; return true; }
+          if(vald){ const k=narmast(x,y,84); if(k){ lagg(vald,k); vald=null; ljudKlick(); } }
+          return false;
+        },
+        flytta(x,y){ if(!drag) return; if(Math.hypot(x-drag.sx,y-drag.sy)>8) drag.rort=true; drag.x=x+drag.ox; drag.y=y+drag.oy; },
+        upp(){
+          if(!drag) return;
+          const b=drag.b;
+          if(drag.rort){ const k=narmast(drag.x,drag.y,80); if(k) lagg(b,k); else b.plats=null; vald=null; }
+          else if(vald && vald!==b && b.plats){ lagg(vald,b.plats); vald=null; }
+          else vald = vald===b ? null : b;
+          drag=null; ljudKlick();
+        }
+      },
+      rita(c){
+        for(const k in PL){
+          const P=PL[k], b=iRuta(k);
+          if(!b || (drag && drag.b===b)){
+            c.save(); c.setLineDash([6,5]);
+            G.rund(c,P.s[0]-SW/2,P.s[1]-SH/2,SW,SH,10,'rgba(5,10,17,.6)',vald?'#FFFFFF':'rgba(220,231,240,.6)',vald?2.5:1.5);
+            c.restore();
+            G.text(c,'?',P.s[0],P.s[1]+6,{a:'center',font:FET,f:DOV,skugga:false});
+          }
+        }
+        brickor.forEach(b=>{ if(!(drag && drag.b===b)) bricka(c,b,pos(b)); });
+        if(drag) bricka(c,drag.b,[drag.x,drag.y],true);
+      }
+    };
+  }
+
+  const P = { el, talruta, stegare, placering, rad, GUL, BLA, ROSA, GRON, ROD, GRA, DOV, FET, STOR,
+    get visad(){ return visad; }, get tv(){ return tv; } };
+
+  /* ---- gången genom provet ---- */
+  function starta(i){
+    nr=i; U=UPPG[i](P); amnen[i]=U.amne; forsok=0; visad=null; tv=0;
+    el('kp-nr').textContent='Uppgift '+(i+1)+' av '+UPPG.length;
+    el('kp-amne').textContent=U.amne;
+    el('kp-fraga').textContent=U.fraga;
+    el('kp-ctl').innerHTML=''; el('kp-svar').innerHTML='';
+    U.ctl(el('kp-ctl'));
+    knapp.textContent='Svara';
+    if(duk) duk.style.touchAction = U.dra ? 'none' : '';
+    api.hint(U.hint); api.tips('',true);
+    const hk=el('hjalpknapp'); if(hk) hk.textContent='💡 Jag fastnar';
+    if(i>0){
+      api.las('Uppgift '+(i+1)+'. '+U.fraga);
+      if(duk){ const r=duk.getBoundingClientRect();
+        if(r.top<64 || r.top>innerHeight*.45) scrollTo({top:r.top+scrollY-84,behavior:lugn()?'auto':'smooth'}); }
+    }
+  }
+  function aterstall(){
+    if(visad!=='prov') return;
+    visad=null; tv=0; U.fel && U.fel(); knapp.textContent='Svara';
+  }
+  function svara(){
+    if(slut || !U) return;
+    if(visad==='prov'){ aterstall(); return; }
+    if(visad){ if(nr<UPPG.length-1) starta(nr+1); else avsluta(); return; }
+    const s=U.svar();
+    if(typeof s==='string'){ visaSvar('',s,''); api.las(s); return; }
+    forsok++;
+    const vidare = nr<UPPG.length-1 ? 'Nästa uppgift →' : 'Se resultatet →';
+    if(s){
+      res[nr] = forsok===1 ? 2 : 1; visad='ratt'; tv=0; lasCtl(); ljudRatt();
+      visaSvar('bra',forsok===1 ? valj(['Rätt!','Helt rätt!','Snyggt!','Där satt den!']) : 'Rätt den här gången!',U.facit);
+      knapp.textContent=vidare; api.las('Rätt! '+U.facit);
+    } else if(forsok===1){
+      ljudFel();
+      if(U.visaFel){ visad='prov'; tv=0; knapp.textContent='Försök igen'; }
+      else { U.fel && U.fel(); knapp.textContent='Svara igen'; }
+      const titta = U.visaFel ? (U.titta||'Titta i bilden vad som händer.')+' ' : '';
+      visaSvar('daligt','Inte riktigt',titta+U.ledtrad+' Du har ett försök till.');
+      api.las('Inte riktigt. '+titta+U.ledtrad+' Du har ett försök till.');
+    } else {
+      res[nr]=0; ljudFel(); U.visaRatt(); visad='fel'; tv=0; lasCtl();
+      visaSvar('daligt','Inte riktigt. Så här är det',U.facit);
+      knapp.textContent=vidare; api.las('Inte riktigt. Så här är det. '+U.facit);
+    }
+    if(knapp.scrollIntoView) knapp.scrollIntoView({block:'nearest'});
+  }
+  function avsluta(){
+    slut=true; U=null;
+    const n=UPPG.length, direkt=res.filter(x=>x===2).length, andra=res.filter(x=>x===1).length;
+    const ova=amnen.filter((_,k)=>res[k]!==2);
+    summa={n,direkt,andra};
+    const text='Du fick '+direkt+' av '+n+' rätt på första försöket.'+(andra ? ' '+andra+' till blev rätt på andra försöket.' : '');
+    const visa=ova.slice(0,3).map(x=>x.toLowerCase()), fler=ova.length-visa.length;
+    const rad2 = !ova.length ? 'Du kunde allt direkt.'
+      : 'Öva mer på: '+visa.join(', ')+(fler>0 ? ' och '+fler+' till. Se ringarna i listan.' : '.');
+    el('kp-nr').textContent='Resultat'; el('kp-amne').textContent='';
+    el('kp-fraga').textContent=text;
+    el('kp-las').style.display='none';
+    el('kp-ctl').innerHTML='<ol class="kp-lista">'+amnen.map((a,k)=>
+      '<li class="r'+res[k]+'"><i>'+(res[k]===2?'✓':res[k]===1?'½':'○')+'</i><span>'+(k+1)+'. '+esc(a)+'</span></li>').join('')+'</ol>';
+    el('kp-svar').innerHTML='';
+    knapp.style.display='none';
+    if(duk) duk.style.touchAction='';
+    try{
+      const forr=spar[cfg.id]||{};
+      spar[cfg.id]={ senast:direkt, av:n, basta:Math.max(direkt,forr.basta||0), antal:(forr.antal||0)+1, datum:idag() };
+      spara();
+    }catch(e){}
+    EXP[cfg.id].klarRubrik=cfg.titel+' är klart ✓';
+    EXP[cfg.id].facit=text+' '+rad2+' Gör om provet så får du nya tal.';
+    api.tips(rad2,true);
+    api.klar(0);
+  }
+  function ritaSlut(c){
+    G.scen(c,{topp:'#0A1220',botten:'#10213A',stjarnor:.7,vinjett:true});
+    const s=summa, f=s.direkt>=s.n-2 ? GRON : GUL;
+    G.text(c,cfg.titel+' är klart',320,62,{a:'center',font:'600 24px Lexend, sans-serif',f:'#EEF3F7'});
+    G.digit(c,s.direkt+' av '+s.n,320,140,{a:'center',storlek:56,farg:f});
+    G.text(c,'rätt på första försöket',320,172,{a:'center',font:FET,f:DOV});
+    const steg=44, x0=320-(s.n-1)*steg/2;
+    for(let k=0;k<s.n;k++){
+      const x=x0+k*steg, r=res[k];
+      G.cirkel(c,x,232,16,r===2?GRON:r===1?GUL:ROD,'#0B1220',2);
+      G.text(c,String(k+1),x,237,{a:'center',font:FET,f:'#0B1220',skugga:false});
+    }
+    [[GRON,'Rätt direkt',120],[GUL,'Rätt på andra försöket',290],[ROD,'Öva mer',520]].forEach(l=>{
+      G.cirkel(c,l[2]-70,292,7,l[0]); G.text(c,l[1],l[2]-56,297,{font:F_BROD,f:'#DCE7F0'});
+    });
+    G.text(c,'Listan visar vad varje uppgift handlade om.',320,336,{a:'center',font:F_LITEN,f:DOV});
+  }
+
+  if(duk) kraftPekare(duk,{
+    ner(x,y){ aterstall(); return (!U || !U.pek || visad || slut) ? false : U.pek.ner(x,y); },
+    flytta(x,y){ if(U && U.pek && U.pek.flytta) U.pek.flytta(x,y); },
+    upp(x,y){ if(U && U.pek && U.pek.upp) U.pek.upp(x,y); }
+  });
+  starta(0);
+
+  return {rita(c,t,dt){
+    if(slut){ ritaSlut(c); return; }
+    if(visad) tv+=dt;
+    U.rita(c,t,dt);
+    prickar(c);
+  }};
+}
+/* Kärnprovet – ett prov i atom- och kärnfysik där svaren ges genom att göra: bygga, skriva tal, placera och peka.
+   Tolv uppgifter med slumpade exempel, två försök per uppgift. Gången sköts av provMotor (exp/48-provmotor.js).
+   Uppgifterna följer lärarens genomgångar och repetitionsfrågor (LARARMATERIAL-KARNFYSIK.md) och hans ord:
+   atomnummer, atommassa, isotoper, falla sönder, heliumkärna, elektron, foton, kärnklyvning, smälter ihop.
+   Tillägg utöver hans anteckningar: att kedjereaktionen går jämnt när precis en neutron per klyvning klyver en ny kärna. */
+EXP.karnprov={
+  namn:'Kärnprovet',
+  intro:'Här svarar du genom att göra. Du bygger atomer, skriver tal och placerar saker. Du får två försök på varje uppgift.',
+  steg:['Gör alla tolv uppgifterna.'],
+  facit:'',
+  bygg(api){
+    const PROT='#FF7A7A', NEUT='#B8C4D2', ELEK='#7CC6FE', LJUS='#FFE08A';
+    const TAL='700 20px "Atkinson Hyperlegible", Verdana, sans-serif';
+    const stor = s => s.charAt(0).toUpperCase()+s.slice(1);
+    const st = (n,en,flera) => n+' '+(n===1 ? en : flera);
+    const bakgr = c => G.scen(c,{topp:'#0A1220',botten:'#0E1B2B',rutnat:34,vinjett:true});
+
+    /* ---- ritjälp ---- */
+    function nukleon(c,x,y,r,typ){
+      G.cirkel(c,x,y,r,typ==='p'?PROT:NEUT,'rgba(10,16,25,.75)',1.5);
+      if(typ==='p' && r>=7) G.text(c,'+',x,y+r*.42,{a:'center',font:'700 '+Math.round(r*1.25)+'px Verdana, sans-serif',f:'#3A0A0A',skugga:false});
+    }
+    /* Platser för en kärna med p protoner och n neutroner. Spiral, protonerna jämnt utspridda. */
+    function karnPos(x,y,p,n,r,vrid){
+      const tot=p+n, ut=[]; let pp=0;
+      /* stora kärnor: protonerna sprids med en fast "slump", så att de inte hamnar i en klunga */
+      const nyckel = i => { const x=Math.sin(i*12.9898+tot*4.137)*43758.5453; return x-Math.floor(x); };
+      const prot = new Set([...Array(tot).keys()].sort((a,b)=>nyckel(a)-nyckel(b)).slice(0,p));
+      for(let i=0;i<tot;i++){
+        const vill=Math.round((i+1)*p/tot), typ = (tot<=4 ? vill>pp : prot.has(i)) ? 'p' : 'n'; if(typ==='p') pp++;
+        const ring = tot<=4;                       // små kärnor: en ring, så att varje partikel syns
+        const rad = tot===1 ? 0 : ring ? r*[0,0,.9,1.08,1.28][tot] : r*1.05*Math.sqrt(i+.35);
+        const v = (vrid||0) + (ring ? i*2*Math.PI/tot : i*2.39996);
+        ut.push({x:x+rad*Math.cos(v),y:y+rad*Math.sin(v),typ});
+      }
+      return ut;
+    }
+    function karna(c,x,y,p,n,r,vrid){
+      const pos=karnPos(x,y,p,n,r,vrid);
+      for(let i=pos.length-1;i>=0;i--) nukleon(c,pos[i].x,pos[i].y,r,pos[i].typ);
+      return pos;
+    }
+    function elektron(c,x,y,r){
+      G.cirkel(c,x,y,r,ELEK,'rgba(10,16,25,.75)',1.5);
+      if(r>=6) G.text(c,'−',x,y+r*.45,{a:'center',font:'700 '+Math.round(r*1.5)+'px Verdana, sans-serif',f:'#06243D',skugga:false});
+    }
+    function skal(c,x,y,e,radier,vrid){
+      const antal=[Math.min(e,2),Math.min(Math.max(e-2,0),8),Math.max(e-10,0)];
+      antal.forEach((n,k)=>{
+        if(!n && k>0) return;
+        c.save(); c.setLineDash([3,6]); G.cirkel(c,x,y,radier[k],null,'rgba(124,198,254,.4)',1.3); c.restore();
+        for(let i=0;i<n;i++){ const v=(vrid||-Math.PI/2)+i*2*Math.PI/n+k*.45; elektron(c,x+radier[k]*Math.cos(v),y+radier[k]*Math.sin(v),7); }
+      });
+    }
+    /* kemiskt tecken med atommassan uppe till vänster och atomnumret nere till vänster. x = tecknets vänsterkant, y = baslinje */
+    function tecken(c,x,y,sym,A,Z){
+      G.text(c,sym,x,y,{font:'700 54px Lexend, Verdana, sans-serif',f:'#EEF3F7'});
+      G.text(c,String(A),x-7,y-31,{a:'right',font:TAL,f:GUL});
+      G.text(c,String(Z),x-7,y+3,{a:'right',font:TAL,f:BLA});
+    }
+    function vag(c,x1,y,x2,farg){            // foton: vågig linje med pilspets
+      c.save(); c.strokeStyle=farg; c.lineWidth=3.5; c.lineCap='round'; c.beginPath();
+      for(let x=x1;x<=x2-10;x+=2){ const yy=y+Math.sin((x-x1)/7)*9; if(x===x1) c.moveTo(x,yy); else c.lineTo(x,yy); }
+      c.stroke(); c.restore();
+      G.poly(c,[[x2+4,y],[x2-10,y-8],[x2-10,y+8]],farg);
+    }
+    const GUL='#FFC95C', BLA='#7CC6FE', ROSA='#FF6B8A', GRON='#6FD68A', GRA='#DCE7F0', DOV='#9DAFC4';
+
+    /* =====================================================================
+       UPPGIFTERNA
+       ===================================================================== */
+
+    /* 1. Atomens delar: placera namn */
+    function uDelar(P){
+      const cx=196, cy=178, RS=106, hog=Math.random()<.5, vrid=valj([0,.9,1.9,3.1,4.2,5.2]);
+      const pos=karnPos(cx,cy,2,2,17,vrid);
+      const langst = typ => pos.filter(q=>q.typ===typ).sort((a,b)=>b.x-a.x)[0];
+      const ev = hog ? -.75 : .5, kv = hog ? 1.36 : -1.4;
+      const mal=[ {n:'Elektron',x:cx+RS*Math.cos(ev),y:cy+RS*Math.sin(ev)}, {n:'Proton',...langst('p')}, {n:'Neutron',...langst('n')},
+                  {n:'Atomkärna',x:cx+58*Math.cos(kv),y:cy+58*Math.sin(kv)} ].sort((a,b)=>a.y-b.y);
+      const platser={}; mal.forEach((m,j)=>{ m.k='r'+j; m.s=[516,82+j*60]; platser[m.k]={s:m.s,ratt:m.n}; });
+      const pl=P.placering({namn:['Proton','Neutron','Elektron','Atomkärna'],platser,hem:[[86,316],[242,316],[398,316],[554,316]],bredd:150,hojd:34});
+      return { amne:'Atomens delar', dra:true, visaFel:true, _pl:pl,
+        fraga:'Här är en heliumatom. Placera rätt namn vid varje del av atomen.',
+        ctl(m){ m.insertAdjacentHTML('beforeend','<p class="kp-not" data-ordning="'+pl.ordning.join('|')+'" data-mal="'+mal.map(x=>x.n).join('|')+
+          '">Dra namnen i bilden. Du kan också trycka på ett namn och sedan på en ruta.</p>'); },
+        svar(){ return pl.klar() ? pl.ratt() : 'Placera alla fyra namnen först.'; },
+        fel(){ pl.fel(); }, visaRatt(){ pl.visaRatt(); }, pek:pl.pek,
+        titta:'Grön kant sitter rätt. Röd kant ska flyttas.',
+        ledtrad:'Protonen har ett plustecken. Elektronen har ett minustecken och finns utanför kärnan.',
+        facit:'Protonerna är positivt laddade och neutronerna är oladdade. De sitter i atomkärnan. Elektronerna är negativt laddade och finns runt kärnan.',
+        hint:['Kärnan i mitten består av två sorters partiklar.','Röd med plus är en proton. Grå utan tecken är en neutron. Blå med minus är en elektron.','Dra ett namn till en ruta med frågetecken. Du kan också trycka på namnet och sedan på rutan.'],
+        rita(c){
+          bakgr(c);
+          c.save(); c.setLineDash([5,5]); G.cirkel(c,cx,cy,58,null,'rgba(255,201,92,.55)',1.6); c.restore();
+          skal(c,cx,cy,2,[RS,RS,RS],ev);
+          karna(c,cx,cy,2,2,17,vrid);
+          mal.forEach(m=>{ G.linje(c,m.x,m.y,m.s[0]-79,m.s[1],'rgba(220,231,240,.85)',1.6); G.cirkel(c,m.x,m.y,3.5,'#FFFFFF','#0B1220',1); });
+          pl.rita(c);
+          if(P.visad==='prov') P.rad(c,'Grön kant sitter rätt. Röd kant ska flyttas.',GUL);
+          else if(P.visad) P.rad(c,P.visad==='ratt'?'Alla fyra namnen sitter rätt.':'Så här ska namnen sitta.',P.visad==='ratt'?GRON:GUL);
+        }
+      };
+    }
+
+    /* 2. Atommassa minus atomnummer = neutroner */
+    function uNeutroner(P){
+      const [namn,sym,Z,A]=valj([['natrium','Na',11,23],['kol','C',6,14],['kalcium','Ca',20,43],['svavel','S',16,34],['magnesium','Mg',12,26],['litium','Li',3,7]]);
+      const R=A-Z; let inp;
+      return { amne:'Atommassa och neutroner',
+        fraga:'En '+namn+'atom har atomnumret '+Z+' och atommassan '+A+'. Hur många neutroner finns i kärnan?',
+        ctl(m){ inp=P.talruta(m,{id:'svar',etikett:'Antal neutroner',enhet:'st',enhetOrd:'antal'}); },
+        svar(){ const v=inp.get(); return isNaN(v) ? 'Skriv ett tal i rutan först.' : v===R; },
+        visaRatt(){ inp.set(R); },
+        ledtrad:'Atommassan är protoner plus neutroner. Atomnumret är antalet protoner.',
+        facit:'Atommassan '+A+' minus atomnumret '+Z+' är '+R+'. Det finns '+R+' neutroner i kärnan.',
+        hint:['Atomnumret är antalet protoner.','Atommassan är protoner plus neutroner tillsammans.','Räkna atommassan minus atomnumret. Då får du antalet neutroner.'],
+        rita(c){
+          bakgr(c);
+          tecken(c,226,212,sym,A,Z);
+          G.etikett(c,'atommassa',120,128,{f:GUL,kant:GUL,font:P.FET}); G.linje(c,150,138,200,170,GUL,1.6);
+          G.etikett(c,'atomnummer',120,262,{f:BLA,kant:BLA,font:P.FET}); G.linje(c,150,246,200,214,BLA,1.6);
+          G.etikett(c,stor(namn)+'-'+A,262,252,{font:P.FET});
+          G.bricka(c,404,116,200,112,{titel:'I KÄRNAN'});
+          G.text(c,'Protoner',420,166,{font:P.FET,f:PROT}); G.text(c,P.visad?String(Z):'?',588,166,{a:'right',font:TAL,f:'#EEF3F7'});
+          G.text(c,'Neutroner',420,204,{font:P.FET,f:NEUT}); G.text(c,P.visad?String(R):'?',588,204,{a:'right',font:TAL,f:'#EEF3F7'});
+          if(P.visad) P.rad(c,A+' minus '+Z+' är '+R+'.',GRON);
+        }
+      };
+    }
+
+    /* 3. Bygg en atom: protoner, neutroner och elektroner */
+    function uBygg(P){
+      const [namn,sym,Z,A]=valj([['litium','Li',3,7],['beryllium','Be',4,9],['bor','B',5,11],['kol','C',6,12],['kol','C',6,14],['kväve','N',7,14],['syre','O',8,16]]);
+      const cx=196, cy=182; let p=0,n=0,e=0, sp,sn,se;
+      return { amne:'Bygg en atom', visaFel:true,
+        fraga:'Bygg en atom av '+namn+'-'+A+'. '+stor(namn)+' har atomnummer '+Z+'. Ställ in protoner, neutroner och elektroner.',
+        ctl(m){
+          sp=P.stegare(m,{id:'p',etikett:'Protoner',max:10,vid:v=>{ p=v; }});
+          sn=P.stegare(m,{id:'n',etikett:'Neutroner',max:12,vid:v=>{ n=v; }});
+          se=P.stegare(m,{id:'e',etikett:'Elektroner',max:10,vid:v=>{ e=v; }});
+        },
+        svar(){ return p+n+e===0 ? 'Bygg atomen först. Tryck på plus.' : (p===Z && n===A-Z && e===Z); },
+        visaRatt(){ sp.set(Z); sn.set(A-Z); se.set(Z); },
+        titta:'Titta i bilden vad din atom blev.',
+        ledtrad:'Atomnumret är antalet protoner. Atommassan är protoner plus neutroner. En atom har lika många elektroner som protoner.',
+        facit:'Atomnumret '+Z+' betyder '+Z+' protoner. Atommassan '+A+' minus '+Z+' är '+(A-Z)+' neutroner. En atom har lika många elektroner som protoner, alltså '+Z+'.',
+        hint:['Börja med protonerna. Atomnumret säger hur många de är.','Neutronerna får du så här: atommassan minus atomnumret.','Ställ in lika många elektroner som protoner. Då är atomen neutral.'],
+        rita(c){
+          bakgr(c);
+          G.etikett(c,'Det här ska du bygga',498,62,{font:P.FET,f:DOV});
+          tecken(c,470,150,sym,A,Z);
+          G.etikett(c,stor(namn)+'-'+A,498,196,{font:P.FET});
+          if(p+n===0){ c.save(); c.setLineDash([5,6]); G.cirkel(c,cx,cy,30,null,'rgba(220,231,240,.5)',1.5); c.restore();
+            G.text(c,'Tom kärna',cx,cy+5,{a:'center',font:F_LITEN,f:DOV}); }
+          skal(c,cx,cy,e,[78,112,138]);
+          karna(c,cx,cy,p,n,9);
+          G.etikett(c,'Din atom',cx,62,{font:P.FET,f:DOV});
+          if(P.visad==='prov'){
+            const t = p!==Z ? 'Din atom har '+st(p,'proton','protoner')+'. Då är det inte '+namn+'.'
+              : n!==A-Z ? 'Din atom har atommassan '+(p+n)+'. Den ska ha '+A+'.'
+              : 'Din atom är inte neutral. Den har '+st(e,'elektron','elektroner')+'.';
+            P.rad(c,t,ROSA);
+          } else if(P.visad){
+            G.etikett(c,'Atomnummer '+Z+' · atommassa '+A,498,238,{f:GRON,kant:GRON,font:P.FET});
+            P.rad(c,st(Z,'proton','protoner')+', '+st(A-Z,'neutron','neutroner')+' och '+st(Z,'elektron','elektroner')+'.',GRON);
+          }
+        }
+      };
+    }
+
+    /* 4. Isotoper: peka ut de två kärnor som är samma grundämne */
+    function uIsotoper(P){
+      const S=valj([ [[1,0,'Väte-1'],[1,2,'Väte-3'],[2,1,'Helium-3']], [[6,6,'Kol-12'],[6,8,'Kol-14'],[7,7,'Kväve-14']],
+                     [[3,3,'Litium-6'],[3,4,'Litium-7'],[4,3,'Beryllium-7']], [[2,1,'Helium-3'],[2,2,'Helium-4'],[1,2,'Väte-3']] ]);
+      const K=blanda(S.slice()).map((k,j)=>({p:k[0],n:k[1],namn:k[2],b:'ABC'[j],x:[112,320,528][j]}));
+      const par = (a,b) => [a,b].sort().join('');
+      let ratt='', samma='';
+      for(let i=0;i<3;i++) for(let j=i+1;j<3;j++){
+        if(K[i].p===K[j].p) ratt=par(K[i].b,K[j].b);
+        else if(K[i].p+K[i].n===K[j].p+K[j].n) samma=par(K[i].b,K[j].b);
+      }
+      let valda=[], val;
+      const tryck = b => { valda = valda.includes(b) ? valda.filter(x=>x!==b) : valda.concat(b).slice(-2);
+        val.set(valda.length===2 ? par(valda[0],valda[1]) : null,true); };
+      const ord = s => 'kärna '+s[0]+' och kärna '+s[1];
+      return { amne:'Isotoper',
+        fraga:'Här är tre atomkärnor. Två av dem är isotoper av samma grundämne. Vilka två?',
+        ctl(m){ val=skapaVal(m,{id:'par',etikett:'Isotoper av samma grundämne',varde:null,alt:[['AB','A och B'],['AC','A och C'],['BC','B och C']],
+          vid:v=>{ valda=v.split(''); }});
+          m.insertAdjacentHTML('beforeend','<p class="kp-not" data-ratt="'+ratt+'">Du kan också trycka på två kärnor i bilden.</p>'); },
+        svar(){ const v=val.get(); return v==null ? 'Välj två kärnor först. Du kan trycka på dem i bilden.' : v===ratt; },
+        visaRatt(){ val.set(ratt,true); valda=ratt.split(''); },
+        ledtrad:'Isotoper är atomer av samma grundämne. Samma grundämne betyder lika många protoner.',
+        facit:stor(ord(ratt))+' har lika många protoner. Det är samma grundämne. De har olika många neutroner, så de är isotoper.'+
+          (samma ? ' '+stor(ord(samma))+' har samma atommassa, men olika många protoner. Det är olika grundämnen.' : ''),
+        hint:['Titta på antalet protoner i varje kärna.','Antalet protoner är atomnumret. Det bestämmer vilket grundämne det är.','Välj de två kärnor som har lika många protoner. Neutronerna får vara olika många.'],
+        pek:{ ner(x,y){ if(y>44 && y<300){ tryck(x<216?'A':x<424?'B':'C'); ljudKlick(); } return false; } },
+        rita(c){
+          bakgr(c);
+          K.forEach(k=>{
+            const vald=valda.includes(k.b), iRatt=ratt.includes(k.b);
+            const kant = P.visad ? (iRatt ? GRON : 'rgba(157,175,196,.35)') : vald ? GUL : 'rgba(157,175,196,.35)';
+            G.rund(c,k.x-94,46,188,P.visad?262:234,14,vald||(P.visad&&iRatt)?'rgba(255,201,92,.07)':'rgba(5,10,17,.35)',kant,vald||(P.visad&&iRatt)?3:1.5);
+            G.text(c,'Kärna '+k.b,k.x,74,{a:'center',font:P.STOR,f:'#EEF3F7'});
+            karna(c,k.x,150,k.p,k.n,k.p+k.n<=4?14:10);
+            G.text(c,st(k.p,'proton','protoner'),k.x,232,{a:'center',font:P.FET,f:PROT});
+            G.text(c,st(k.n,'neutron','neutroner'),k.x,256,{a:'center',font:P.FET,f:NEUT});
+            if(P.visad) G.etikett(c,k.namn,k.x,290,{f:iRatt?GRON:GRA,kant:iRatt?GRON:DOV,font:P.FET});
+          });
+          if(P.visad) P.rad(c,'Lika många protoner, olika många neutroner: isotoper.',GRON);
+        }
+      };
+    }
+
+    /* 5. Tre sorters radioaktiv strålning: vad består de av? */
+    function uStralning(P){
+      const X=[110,320,530], B=blanda(['alfa','beta','gamma']);
+      const NAMN={alfa:'Alfastrålning',beta:'Betastrålning',gamma:'Gammastrålning'}, TEXT={alfa:'En heliumkärna',beta:'En elektron',gamma:'En foton (ljus)'};
+      const platser={}; B.forEach((b,j)=>{ platser['r'+j]={s:[X[j],236],ratt:NAMN[b]}; });
+      const pl=P.placering({namn:['Alfastrålning','Betastrålning','Gammastrålning'],platser,hem:[[110,306],[320,306],[530,306]],bredd:184,hojd:36});
+      return { amne:'Tre sorters strålning', dra:true, visaFel:true, _pl:pl,
+        fraga:'Radioaktiv strålning finns i tre sorter. Bilderna visar vad de består av. Placera rätt namn under varje bild.',
+        ctl(m){ m.insertAdjacentHTML('beforeend','<p class="kp-not" data-ordning="'+pl.ordning.join('|')+'" data-mal="'+B.map(b=>NAMN[b]).join('|')+
+          '">Dra namnen i bilden. Du kan också trycka på ett namn och sedan på en ruta.</p>'); },
+        svar(){ return pl.klar() ? pl.ratt() : 'Placera alla tre namnen först.'; },
+        fel(){ pl.fel(); }, visaRatt(){ pl.visaRatt(); }, pek:pl.pek,
+        titta:'Grön kant sitter rätt. Röd kant ska flyttas.',
+        ledtrad:'Alfastrålning är den tyngsta: en hel heliumkärna. Gammastrålning är ljus med mycket energi.',
+        facit:'Alfastrålning består av en heliumkärna. Betastrålning består av en elektron. Gammastrålning består av en foton, alltså ljus.',
+        hint:['Två av sorterna är partiklar. Den tredje är ljus.','Alfastrålning är en heliumkärna: två protoner och två neutroner.','Betastrålning är en elektron. Gammastrålning är en foton, alltså ljus.'],
+        rita(c){
+          bakgr(c);
+          B.forEach((b,j)=>{
+            const x=X[j];
+            G.rund(c,x-96,44,192,156,14,'rgba(5,10,17,.4)','rgba(157,175,196,.3)',1.5);
+            if(b==='alfa') karna(c,x,112,2,2,15);
+            else if(b==='beta'){ G.linje(c,x-52,112,x-20,112,'rgba(124,198,254,.45)',3,[4,5]); elektron(c,x,112,13); }
+            else vag(c,x-62,112,x+56,LJUS);
+            G.text(c,TEXT[b],x,180,{a:'center',font:P.STOR,f:'#EEF3F7'});
+          });
+          pl.rita(c);
+          if(P.visad==='prov') P.rad(c,'Grön kant sitter rätt. Röd kant ska flyttas.',GUL);
+          else if(P.visad) P.rad(c,P.visad==='ratt'?'Alla tre namnen sitter rätt.':'Så här ska namnen sitta.',P.visad==='ratt'?GRON:GUL);
+        }
+      };
+    }
+
+    /* 6. Sönderfall: vad blir kvar? Alfa eller beta, slumpat. */
+    function uSonderfall(P){
+      const alfa=Math.random()<.5;
+      const [namn,sym,Z,A,nyNamn,nySym]=valj(alfa
+        ? [['uran','U',92,238,'torium','Th'],['radium','Ra',88,226,'radon','Rn'],['polonium','Po',84,210,'bly','Pb'],['radon','Rn',86,222,'polonium','Po']]
+        : [['kol','C',6,14,'kväve','N'],['jod','I',53,131,'xenon','Xe'],['cesium','Cs',55,137,'barium','Ba'],['strontium','Sr',38,90,'yttrium','Y']]);
+      const Z2=alfa?Z-2:Z+1, A2=alfa?A-4:A; let iz, ia;
+      return { amne:alfa?'Alfasönderfall':'Betasönderfall',
+        fraga:stor(namn)+'-'+A+' har atomnummer '+Z+'. Kärnan faller sönder och skickar ut '+(alfa?'alfastrålning':'betastrålning')+'. Vilket atomnummer och vilken atommassa har den nya kärnan?',
+        ctl(m){ iz=P.talruta(m,{id:'z',etikett:'Nytt atomnummer'}); ia=P.talruta(m,{id:'a',etikett:'Ny atommassa'}); },
+        svar(){ const z=iz.get(), a=ia.get(); return isNaN(z)||isNaN(a) ? 'Skriv ett tal i båda rutorna först.' : (z===Z2 && a===A2); },
+        visaRatt(){ iz.set(Z2); ia.set(A2); },
+        ledtrad:alfa ? 'Alfastrålning är en heliumkärna: 2 protoner och 2 neutroner. Kärnan tappar dem.'
+                     : 'Vid betasönderfall blir en neutron en proton och en elektron. Elektronen skjuts bort.',
+        facit:alfa ? 'Vid alfasönderfall minskar atomnumret med 2 och atommassan med 4. '+Z+' minus 2 är '+Z2+'. '+A+' minus 4 är '+A2+'. Den nya kärnan är '+nyNamn+'-'+A2+'.'
+                   : 'Vid betasönderfall ökar atomnumret med 1. Atommassan förändras inte. Den nya kärnan har atomnummer '+Z2+' och atommassa '+A2+'. Det är '+nyNamn+'-'+A2+'.',
+        hint:alfa ? ['Kärnan skickar iväg en heliumkärna.','Heliumkärnan har 2 protoner och 2 neutroner. Atommassan är alltså 4.','Räkna atomnumret minus 2 och atommassan minus 4.']
+                  : ['En neutron i kärnan blir en proton. Elektronen skjuts bort.','En proton mer betyder att atomnumret ökar med 1.','Neutronen blev en proton, så antalet partiklar i kärnan är samma. Atommassan förändras inte.'],
+        rita(c){
+          bakgr(c);
+          tecken(c,112,196,sym,A,Z);
+          G.etikett(c,stor(namn)+'-'+A,146,238,{font:P.FET});
+          G.pil(c,256,176,352,176,GRA,5);
+          const fl = P.visad && !lugn() ? Math.min(1,P.tv/1.1) : 0, py=134-fl*14;
+          if(alfa) karna(c,304,py,2,2,9,.8); else elektron(c,304,py,11);
+          G.etikett(c,alfa?'Alfastrålning':'Betastrålning',304,78,{f:alfa?PROT:ELEK,kant:alfa?PROT:ELEK,font:P.FET});
+          if(P.visad){ tecken(c,440,196,nySym,A2,Z2); G.etikett(c,stor(nyNamn)+'-'+A2,474,238,{f:GRON,kant:GRON,font:P.FET}); }
+          else { tecken(c,440,196,'?','?','?'); G.etikett(c,'Ny kärna',474,238,{font:P.FET,f:DOV}); }
+          if(P.visad) P.rad(c,alfa?'Atomnumret minskar med 2. Atommassan minskar med 4.':'Atomnumret ökar med 1. Atommassan förändras inte.',GRON);
+        }
+      };
+    }
+
+    /* 7. Halveringstid: antal kärnor (lärarens exempel med vismut-212) */
+    function uKarnor(P){
+      const k=valj([1,2,2,3]), N0=valj(k===3?[800,1600,2000,4000]:[400,800,1000,1600,2000]);
+      const tider=['11.05','12.05','13.05','14.05'].slice(0,k+1), tal=tider.map((_,j)=>N0/Math.pow(2,j)), R=tal[k];
+      const ordK=['','en halveringstid','två halveringstider','tre halveringstider'][k], timmar=['','en timme','två timmar','tre timmar'][k];
+      let inp;
+      return { amne:'Halveringstid',
+        fraga:'Vismut-212 har halveringstiden 60 minuter. Klockan 11.05 finns '+heltal(N0)+' kärnor. Hur många finns kvar klockan '+tider[k]+'?',
+        ctl(m){ inp=P.talruta(m,{id:'svar',etikett:'Kärnor som finns kvar',enhet:'st',enhetOrd:'antal'}); },
+        svar(){ const v=inp.get(); return isNaN(v) ? 'Skriv ett tal i rutan först.' : v===R; },
+        visaRatt(){ inp.set(R); },
+        ledtrad:'Räkna hur många halveringstider som har gått. Halvera en gång för varje.',
+        facit:'Från 11.05 till '+tider[k]+' är det '+timmar+'. Det är '+ordK+'. '+tal.map(heltal).join(', sedan ')+'. Det finns '+heltal(R)+' kärnor kvar.',
+        hint:['Halveringstid är tiden det tar för hälften av kärnorna att falla sönder.','Efter 60 minuter finns hälften kvar. Efter 60 minuter till finns hälften av det.','Räkna timmarna från 11.05. Dela antalet med 2 en gång för varje timme.'],
+        rita(c){
+          bakgr(c);
+          G.etikett(c,'Vismut-212 · halveringstid 60 minuter',320,64,{font:P.FET});
+          const n=k+1, bw=118, lucka=(600-n*bw)/(n+1);
+          tider.forEach((t,j)=>{
+            const x=20+lucka+j*(bw+lucka);
+            G.rund(c,x,128,bw,104,12,'rgba(5,10,17,.55)',j===k?GUL:'rgba(157,175,196,.45)',j===k?2.5:1.5);
+            G.text(c,'Kl. '+t,x+bw/2,116,{a:'center',font:P.STOR,f:'#EEF3F7'});
+            const kand = j===0 || P.visad;
+            G.text(c,kand?heltal(tal[j]):'?',x+bw/2,186,{a:'center',font:'700 28px "Atkinson Hyperlegible", Verdana, sans-serif',f:kand?(j===k?GRON:'#EEF3F7'):GUL});
+            G.text(c,'kärnor',x+bw/2,214,{a:'center',font:P.FET,f:DOV});
+            if(j<k){ G.pil(c,x+bw+6,180,x+bw+lucka-6,180,GRA,4); G.text(c,'60 min',x+bw+lucka/2,166,{a:'center',font:F_BROD,f:DOV}); }
+          });
+          if(P.visad) P.rad(c,'Hälften faller sönder varje timme.',GRON);
+        }
+      };
+    }
+
+    /* 8. Halveringstid: hur stor del finns kvar? (repetitionsfrågorna 47–50) */
+    function uDel(P){
+      const [amne,ht,tid,k]=valj([['Uran-238','4,5 miljarder år','4,5 miljarder år',1],['Torium-232','14 miljarder år','14 miljarder år',1],
+        ['Krypton-85','11 år','33 år',3],['Krypton-85','11 år','22 år',2],['Natrium-25','1 minut','2 minuter',2],['Natrium-25','1 minut','3 minuter',3]]);
+      const DEL=['Allt','Hälften','En fjärdedel','En åttondel','En sextondel'], BRAK=['1','1/2','1/4','1/8','1/16'];
+      const HT=['Ingen halveringstid','En halveringstid','Två halveringstider','Tre halveringstider','Fyra halveringstider'];
+      const FAC=['','Då finns hälften kvar.','Först finns hälften kvar, sedan en fjärdedel.','Först finns hälften kvar, sedan en fjärdedel, sedan en åttondel.'][k];
+      let v=0, sl;
+      return { amne:'Hur stor del finns kvar', visaFel:true,
+        fraga:amne+' har halveringstiden '+ht+'. Hur stor del finns kvar efter '+tid+'? Ställ in hur mycket som finns kvar.',
+        ctl(m){ sl=skapaSlider(m,{id:'kvar',etikett:'Så mycket finns kvar',min:0,max:4,steg:1,varde:0,fmt:x=>DEL[x],vid:x=>{ v=x; }}); },
+        svar(){ return v===0 ? 'Ställ in hur mycket som finns kvar först.' : v===k; },
+        visaRatt(){ sl.set(k); },
+        titta:'Titta i bilden vad du ställde in.',
+        ledtrad:'Räkna först hur många halveringstider som har gått. Halvera sedan en gång för varje.',
+        facit:stor(tid)+' är '+HT[k].toLowerCase()+'. '+FAC,
+        hint:['Efter en halveringstid finns hälften kvar.','Efter två halveringstider finns en fjärdedel kvar. Efter tre finns en åttondel kvar.','Dela tiden som har gått med halveringstiden. Så många gånger ska du halvera.'],
+        rita(c){
+          bakgr(c);
+          const kvar=64/Math.pow(2,v), x0=58, y0=56, s=30;
+          for(let i=0;i<64;i++){
+            const x=x0+(i%8)*s+s/2, y=y0+Math.floor(i/8)*s+s/2, lever = v===4 ? i<4 : i<kvar;
+            if(lever){ G.cirkel(c,x,y,11,'#9BE564','rgba(10,16,25,.7)',1.5); }
+            else G.cirkel(c,x,y,10,'rgba(157,175,196,.10)','rgba(157,175,196,.35)',1.2);
+          }
+          G.text(c,'Gröna kärnor finns kvar. Grå har fallit sönder.',x0+120,316,{a:'center',font:F_BROD,f:DOV});
+          G.bricka(c,372,60,224,96,{titel:'KVAR AV '+amne.toUpperCase()});
+          G.digit(c,BRAK[v],582,140,{a:'right',storlek:44});
+          G.etikett(c,'Halveringstid '+ht,484,196,{font:P.FET});
+          G.etikett(c,'Tid som har gått: '+tid,484,236,{f:GUL,kant:GUL,font:P.FET});
+          if(P.visad==='prov') P.rad(c,'Du ställde in '+DEL[v].toLowerCase()+'. Det är '+HT[v].toLowerCase()+'.',ROSA);
+          else if(P.visad) P.rad(c,HT[k]+' har gått. '+DEL[k]+' finns kvar.',GRON);
+        }
+      };
+    }
+
+    /* 9. Kol 14-metoden */
+    function uKol14(P){
+      const [del,k]=valj([['hälften',1],['en fjärdedel',2],['en fjärdedel',2],['en åttondel',3]]), R=5730*k;
+      const [sak,saken]=valj([['en träbåt','träbåten'],['en träskål','träskålen'],['en tygbit','tygbiten']]);
+      const HALV=['','Hälften är kvar efter en halveringstid.','En fjärdedel är kvar efter två halveringstider.','En åttondel är kvar efter tre halveringstider.'][k];
+      const RAK=['','Åldern är ungefär 5730 år.','Två gånger 5730 är 11 460 år.','Tre gånger 5730 är 17 190 år.'][k];
+      const ar = n => n<10000 ? String(n) : heltal(n);
+      let inp;
+      return { amne:'Kol 14-metoden',
+        fraga:'Kol-14 har halveringstiden 5730 år. I '+sak+' finns '+del+' av kol-14 kvar. Ungefär hur gammal är '+saken+'?',
+        ctl(m){ inp=P.talruta(m,{id:'svar',etikett:'Åldern är ungefär',enhet:'år',enhetOrd:'år'}); },
+        svar(){ const v=inp.get(); return isNaN(v) ? 'Skriv ett tal i rutan först.' : Math.abs(v-R)<=100; },
+        visaRatt(){ inp.set(R); },
+        ledtrad:'Räkna hur många gånger mängden kol-14 har halverats. Varje halvering tar 5730 år.',
+        facit:HALV+' '+RAK+' När en organism dör slutar den ta upp kol. Kol 14-atomerna faller sönder över tid.',
+        hint:['Allt som lever tar upp kol. När det dör faller kol 14-atomerna sönder över tid.','Efter 5730 år finns hälften kvar. Efter 5730 år till finns en fjärdedel kvar.','Räkna antalet halveringar gånger 5730.'],
+        rita(c){
+          bakgr(c);
+          G.etikett(c,'Kol-14 · halveringstid 5730 år',320,64,{font:P.FET});
+          G.text(c,'Kol-14 som finns kvar i '+saken,320,112,{a:'center',font:P.STOR,f:'#EEF3F7'});
+          G.rund(c,120,126,400,34,9,'rgba(5,10,17,.6)','rgba(157,175,196,.5)',1.5);
+          G.rund(c,123,129,Math.max(18,394/Math.pow(2,k)),28,7,'#9BE564');
+          G.text(c,stor(del)+' kvar',320,186,{a:'center',font:P.FET,f:'#9BE564'});
+          if(P.visad){
+            const steg=['Nytt: allt','5730 år: hälften','11 460 år: en fjärdedel','17 190 år: en åttondel'].slice(0,k+1), bw=140, lucka=(620-steg.length*bw)/(steg.length+1);
+            steg.forEach((t,j)=>{ const x=10+lucka+j*(bw+lucka)+bw/2; G.etikett(c,t,x,250,{f:j===k?GRON:GRA,kant:j===k?GRON:DOV,font:F_BROD}); });
+            P.rad(c,stor(saken)+' är ungefär '+ar(R)+' år gammal.',GRON);
+          } else G.etikett(c,'Ålder: ? år',320,250,{f:GUL,kant:GUL,font:P.STOR});
+        }
+      };
+    }
+
+    /* 10. Fission och fusion: namn och plats */
+    function uFissionFusion(P){
+      const fForst=Math.random()<.5, CX=[166,474], xF=CX[fForst?0:1], xU=CX[fForst?1:0];
+      const pl=P.placering({namn:['Fission','Fusion','Kärnkraftverk','Solen'],bredd:150,hojd:34,hem:[[86,310],[242,310],[398,310],[554,310]],
+        platser:{ fn:{s:[xF+20,212],ratt:'Fission'}, fp:{s:[xF+20,256],ratt:'Kärnkraftverk'}, un:{s:[xU+20,212],ratt:'Fusion'}, up:{s:[xU+20,256],ratt:'Solen'} }});
+      return { amne:'Fission och fusion', dra:true, visaFel:true, _pl:pl,
+        fraga:'Bilderna visar två sätt att frigöra kärnenergi. Placera rätt namn och rätt plats under varje bild.',
+        ctl(m){ m.insertAdjacentHTML('beforeend','<p class="kp-not" data-ordning="'+pl.ordning.join('|')+'" data-forst="'+(fForst?'fission':'fusion')+
+          '">Dra orden i bilden. Du kan också trycka på ett ord och sedan på en ruta.</p>'); },
+        svar(){ return pl.klar() ? pl.ratt() : 'Placera alla fyra orden först.'; },
+        fel(){ pl.fel(); }, visaRatt(){ pl.visaRatt(); }, pek:pl.pek,
+        titta:'Grön kant sitter rätt. Röd kant ska flyttas.',
+        ledtrad:'Fission betyder kärnklyvning: en stor kärna klyvs. Vid fusion smälter små kärnor ihop.',
+        facit:'Fission är kärnklyvning: en stor atomkärna klyvs. Det sker i kärnkraftverk. Fusion är små atomkärnor som smälter ihop. Det sker i solen.',
+        hint:['I den ena bilden blir en stor kärna två mindre. I den andra blir två små kärnor en större.','Fission är kärnklyvning. Fusion är kärnor som smälter ihop.','Fission sker i kärnkraftverk. Fusion sker i solen och andra stjärnor.'],
+        rita(c){
+          bakgr(c);
+          CX.forEach(x=>G.rund(c,x-148,40,296,140,14,'rgba(5,10,17,.4)','rgba(157,175,196,.3)',1.5));
+          /* fission: en neutron träffar en stor kärna, som klyvs i två och släpper nya neutroner */
+          nukleon(c,xF-128,110,6,'n'); G.pil(c,xF-118,110,xF-92,110,NEUT,2.5);
+          karna(c,xF-56,110,9,13,6);
+          G.pil(c,xF-18,110,xF+10,110,GRA,3);
+          karna(c,xF+42,82,5,6,6); karna(c,xF+42,140,4,6,6);
+          [[-.5,74],[0,110],[.5,146]].forEach(q=>{ nukleon(c,xF+92,q[1],6,'n'); G.pil(c,xF+100,q[1],xF+128,q[1]+q[0]*16,NEUT,2.5); });
+          /* fusion: två små kärnor smälter ihop till en större */
+          karna(c,xU-112,84,1,1,9); karna(c,xU-112,138,1,0,9);
+          G.pil(c,xU-90,90,xU-54,104,GRA,3); G.pil(c,xU-92,134,xU-54,118,GRA,3);
+          karna(c,xU-22,110,2,1,10);
+          for(let i=0;i<7;i++){ const v=-1.2+i*.4; G.linje(c,xU+16+Math.cos(v)*14,110+Math.sin(v)*24,xU+16+Math.cos(v)*52,110+Math.sin(v)*62,LJUS,2.5); }
+          G.text(c,'värme',xU+98,115,{a:'center',font:P.FET,f:LJUS});
+          CX.forEach(x=>{ G.text(c,'Heter',x-62,217,{a:'right',font:F_BROD,f:DOV}); G.text(c,'Sker i',x-62,261,{a:'right',font:F_BROD,f:DOV}); });
+          pl.rita(c);
+          if(P.visad==='prov') P.rad(c,'Grön kant sitter rätt. Röd kant ska flyttas.',GUL);
+          else if(P.visad) P.rad(c,P.visad==='ratt'?'Alla fyra orden sitter rätt.':'Så här ska orden sitta.',P.visad==='ratt'?GRON:GUL);
+        }
+      };
+    }
+
+    /* 11. Kedjereaktion och styrstavar */
+    function uStyrstavar(P){
+      const N=3, R=N-1, Y=[92,170,248]; let F=0, sl;
+      const FOLJD=['En klyvning blir 3, sedan 9. Kedjereaktionen växer för fort.','En klyvning blir 2, sedan 4. Kedjereaktionen växer.',
+                   'En klyvning ger en ny klyvning. Kedjereaktionen går jämnt.','Ingen neutron klyver en ny kärna. Kedjereaktionen stannar.'];
+      return { amne:'Kedjereaktion och styrstavar', visaFel:true,
+        fraga:'I reaktorn frigörs 3 neutroner vid varje kärnklyvning. Ställ in hur många av dem styrstavarna ska fånga in, så att kedjereaktionen går jämnt.',
+        ctl(m){ sl=skapaSlider(m,{id:'fangar',etikett:'Styrstavarna fångar in',min:0,max:N,steg:1,varde:0,fmt:x=>x+' av '+N,vid:x=>{ F=x; }}); },
+        svar(){ return F===R; },
+        visaRatt(){ sl.set(R); },
+        ledtrad:'Kedjereaktionen går jämnt när precis en neutron från varje klyvning klyver en ny kärna.',
+        facit:'Styrstavarna ska fånga in 2 av 3 neutroner. Då klyver en neutron en ny kärna varje gång, och kedjereaktionen går jämnt. Fångar de alla tre stannar reaktorn.',
+        hint:['Styrstavarna fångar in neutroner. Neutroner som fångas in kan inte klyva någon kärna.','Om alla tre neutronerna klyver varsin kärna växer kedjereaktionen för fort.','Låt precis en neutron gå vidare. Då ska styrstavarna fånga in de andra.'],
+        rita(c){
+          bakgr(c);
+          G.rund(c,18,40,604,270,16,'rgba(40,110,170,.14)','rgba(124,198,254,.35)',1.5);
+          G.text(c,'Vatten (moderator)',604,298,{a:'right',font:F_BROD,f:'rgba(124,198,254,.9)'});
+          karna(c,96,170,9,13,7);
+          G.text(c,'Uran-235',96,238,{a:'center',font:P.FET,f:'#EEF3F7'});
+          const puls = P.visad && !lugn() ? .5+.5*Math.sin(P.tv*5) : 1;
+          Y.forEach((y,j)=>{
+            const fangad = j>=N-F;                       // stavarna tar de nedersta först
+            const y0=170+(y-170)*.18, x1=fangad?330:470;
+            if(fangad){
+              G.pil(c,140,y0,330,y,NEUT,3);
+              G.metall(c,336,y-34,22,68,5,{ljus:'#7D8B9B',mork:'#2C3644'});
+              G.text(c,'Styrstav',386,y+5,{font:F_BROD,f:DOV});
+            } else {
+              G.pil(c,140,y0,470,y,NEUT,3);
+              karna(c,516,y,9,13,5);
+              if(P.visad){ c.save(); c.globalAlpha=.35+.45*puls; G.cirkel(c,516,y,30,null,LJUS,4); c.restore(); }
+            }
+            const a=.3+j*.06; nukleon(c,140+(x1-140)*a,y0+(y-y0)*a,7,'n');
+          });
+          if(P.visad) P.rad(c,FOLJD[F],F===R?GRON:ROSA);
+        }
+      };
+    }
+
+    /* 12. Kärnkraftverkets delar */
+    function uKraftverk(P){
+      const pl=P.placering({namn:['Reaktor','Turbin','Generator','Kondensor'],bredd:148,hojd:34,hem:[[86,322],[242,322],[398,322],[554,322]],
+        platser:{ re:{s:[93,60],ratt:'Reaktor'}, tu:{s:[300,60],ratt:'Turbin'}, ge:{s:[466,60],ratt:'Generator'}, ko:{s:[476,244],ratt:'Kondensor'} }});
+      return { amne:'Kärnkraftverket', dra:true, visaFel:true, _pl:pl,
+        fraga:'Så här hänger ett kärnkraftverk ihop. Placera rätt namn på de fyra delarna.',
+        ctl(m){ m.insertAdjacentHTML('beforeend','<p class="kp-not" data-ordning="'+pl.ordning.join('|')+
+          '">Dra namnen i bilden. Du kan också trycka på ett namn och sedan på en ruta.</p>'); },
+        svar(){ return pl.klar() ? pl.ratt() : 'Placera alla fyra namnen först.'; },
+        fel(){ pl.fel(); }, visaRatt(){ pl.visaRatt(); }, pek:pl.pek,
+        titta:'Grön kant sitter rätt. Röd kant ska flyttas.',
+        ledtrad:'Följ ångan. Den kommer från reaktorn och får turbinen att snurra. Turbinen driver generatorn.',
+        facit:'I reaktorn klyvs urankärnor, och värmen kokar vatten. Ångan driver turbinen. Turbinen driver generatorn, som gör el. Kondensorn kyler ångan med havsvatten, så att den blir vatten igen.',
+        hint:['Längst till vänster finns bränslet. Där blir det varmt.','Ångan får turbinen att snurra. Generatorn sitter ihop med turbinen och gör el.','Kondensorn kyler ångan med havsvatten. Den sitter under turbinen.'],
+        rita(c,t){
+          bakgr(c);
+          /* reaktorn: tank med vatten och bränsle */
+          G.metall(c,36,88,114,166,18,{ljus:'#7D8B9B',mork:'#36414F'});
+          G.rund(c,46,128,94,116,10,'#1D5C86');
+          [62,80,98,116].forEach(x=>G.rund(c,x,150,9,84,3,'#C9E265','rgba(10,16,25,.6)',1));
+          [[70,140],[104,136],[124,144],[88,132]].forEach(q=>G.cirkel(c,q[0],q[1],3,'rgba(220,240,255,.7)'));
+          /* ångledning till turbinen */
+          G.linje(c,150,112,262,112,'#DCE7F0',7); G.pil(c,180,112,236,112,'#0B1220',2);
+          G.text(c,'ånga',206,100,{a:'center',font:F_BROD,f:GRA});
+          /* turbinen */
+          G.cirkel(c,300,128,36,'#22303F','#A3B3C5',2.5);
+          const v0 = lugn() ? .3 : (t||0)*1.6;
+          for(let i=0;i<6;i++){ const v=v0+i*Math.PI/3; G.poly(c,[[300,128],[300+32*Math.cos(v-.2),128+32*Math.sin(v-.2)],[300+32*Math.cos(v+.2),128+32*Math.sin(v+.2)]],'#A3B3C5'); }
+          G.cirkel(c,300,128,6,'#DCE7F0');
+          /* axel och generator */
+          G.linje(c,336,128,426,128,'#7D8B9B',6);
+          G.metall(c,426,98,80,60,8,{ljus:'#8FA0B4',mork:'#3A4656'});
+          G.poly(c,[[470,106],[454,130],[466,130],[460,150],[480,124],[468,124]],LJUS);
+          G.linje(c,506,128,600,128,LJUS,3); G.text(c,'el',556,118,{a:'center',font:F_BROD,f:LJUS});
+          G.linje(c,600,100,600,156,'#7D8B9B',4); G.linje(c,588,108,612,108,'#7D8B9B',3);
+          /* kondensorn under turbinen */
+          G.linje(c,300,164,300,220,'#DCE7F0',7); G.pil(c,300,172,300,212,'#0B1220',2);
+          G.metall(c,246,220,108,48,8,{ljus:'#5C7C99',mork:'#27384A'});
+          c.save(); c.strokeStyle='#7CC6FE'; c.lineWidth=3; c.beginPath();
+          for(let x=256;x<=344;x+=2){ const y=244+Math.sin((x-256)/7)*9; if(x===256) c.moveTo(x,y); else c.lineTo(x,y); } c.stroke(); c.restore();
+          G.pil(c,278,300,278,272,BLA,2.5); G.pil(c,322,272,322,300,BLA,2.5);
+          G.text(c,'havsvatten',334,292,{font:F_BROD,f:BLA});
+          G.linje(c,354,244,398,244,'rgba(220,231,240,.6)',1.5);
+          /* vattnet tillbaka till reaktorn */
+          G.linje(c,246,244,150,244,'#4A90C2',7); G.pil(c,226,244,172,244,'#0B1220',2);
+          G.text(c,'vatten',198,232,{a:'center',font:F_BROD,f:GRA});
+          pl.rita(c);
+          if(P.visad==='prov') P.rad(c,'Grön kant sitter rätt. Röd kant ska flyttas.',GUL);
+          else if(P.visad) P.rad(c,P.visad==='ratt'?'Alla fyra namnen sitter rätt.':'Så här ska namnen sitta.',P.visad==='ratt'?GRON:GUL);
+        }
+      };
+    }
+
+    return provMotor(api,{ id:'karnprov', titel:'Kärnprovet',
+      uppgifter:[uDelar,uNeutroner,uBygg,uIsotoper,uStralning,uSonderfall,uKarnor,uDel,uKol14,uFissionFusion,uStyrstavar,uKraftverk] });
+  }
+};
 /* Testa hävstänger – lärarens labb: vikterna 10, 20, 50 och 100 g (0,1 / 0,2 / 0,5 / 1 N). Balans när vridmomentet är lika stort på båda sidor.
    Förenkling: brädan väger ingenting, och avståndet mäts i steg om 5 cm från vridpunkten. Den lättare vikten hänger alltid till vänster. */
 EXP.havstanglab={
@@ -10128,6 +11769,11 @@ const DELMOMENT = {
   brytning:'Brytning och totalreflektion',
   linser:'Linser och speglar',
   ogat:'Ögat och synfel',
+  karnatom:'Atomen och isotoper',
+  radioaktivitet:'Radioaktivitet och strålning',
+  halveringstid:'Halveringstid och kol 14-metoden',
+  karnkraft:'Fission och kärnkraftverket',
+  fusion:'Fusion och energi',
 };
 
 /* ---- ikoner och rumsvinjetter ---- */
@@ -11279,6 +12925,167 @@ const RUMTEXT_R12 = {
     ['Rätta översynthet', 'En konvex lins, också kallad positiv lins eller samlingslins. Den samlar ljuset.'],
   ],
 };
+/* Muntliga frågor: atom- och kärnfysik.
+   Orden, definitionerna och exemplen följer lärarens genomgångar och häftet (LARARMATERIAL-KARNFYSIK.md):
+   atomnummer, atommassa, isotoper, starka kärnkraften, falla sönder, heliumkärna, elektron, foton,
+   kärnklyvning, smälter ihop. Samma fält som i p07b-muntlig.js. */
+MUNTLIG.push(
+
+  /* ---- atomen och isotoper ---- */
+  { id:'mu-ka-1', omrade:'karnfysik', delmoment:'karnatom',
+    fraga:'Vilka delar består en atom av, och vilken laddning har de?',
+    borja:'I atomkärnan finns …',
+    svar:'I atomkärnan finns protoner och neutroner. Protonerna är positivt laddade och neutronerna är oladdade. Runt kärnan finns elektronerna, och de är negativt laddade.',
+    nyckelord:['atomkärna','protoner, positiva','neutroner, oladdade','elektroner, negativa'] },
+  { id:'mu-ka-2', omrade:'karnfysik', delmoment:'karnatom',
+    fraga:'Vad är atomnummer, och vad är atommassa?',
+    borja:'Atomnumret är antalet …',
+    svar:'Atomnumret är antalet protoner i atomkärnan. Det bestämmer vilket grundämne det är. Atommassan är protoner plus neutroner tillsammans. I häftet kallas den också masstal.',
+    nyckelord:['atomnummer = antal protoner','bestämmer grundämnet','atommassa = protoner + neutroner','masstal'] },
+  { id:'mu-ka-3', omrade:'karnfysik', delmoment:'karnatom',
+    fraga:'Natrium har atomnummer 11 och atommassa 23. Hur många protoner, neutroner och elektroner har atomen?',
+    borja:'Atomnumret säger att den har …',
+    svar:'Atomnumret 11 betyder 11 protoner. En atom har lika många elektroner som protoner, alltså 11 elektroner. Neutronerna får jag genom att ta atommassan minus atomnumret. 23 minus 11 är 12 neutroner.',
+    nyckelord:['11 protoner','11 elektroner','23 − 11 = 12 neutroner'] },
+  { id:'mu-ka-4', omrade:'karnfysik', delmoment:'karnatom',
+    fraga:'Vad är isotoper? Ge ett exempel.',
+    borja:'Isotoper är atomer av samma …',
+    svar:'Isotoper är atomer av samma grundämne, men med olika många neutroner. Ett exempel är kol-12 och kol-14. Båda har 6 protoner, så båda är kol. Kol-14 har två neutroner mer, så atommassan är olika.',
+    nyckelord:['samma grundämne','olika många neutroner','kol-12 och kol-14','olika atommassa'] },
+  { id:'mu-ka-5', omrade:'karnfysik', delmoment:'karnatom',
+    fraga:'Varför är vissa isotoper instabila?',
+    borja:'Atomkärnan hålls ihop av …',
+    svar:'Atomkärnan hålls ihop av den starka kärnkraften. Tunga isotoper är svåra för kärnkraften att hålla ihop. Därför blir de instabila. Instabila isotoper kallas också radioaktiva.',
+    nyckelord:['starka kärnkraften','tunga kärnor är svåra att hålla ihop','instabila = radioaktiva'] },
+
+  /* ---- radioaktivitet och strålning ---- */
+  { id:'mu-ra-1', omrade:'karnfysik', delmoment:'radioaktivitet',
+    fraga:'Vad menas med radioaktivitet?',
+    borja:'Vissa isotoper är instabila, och de …',
+    svar:'Vissa isotoper av ett grundämne är instabila. De faller sönder och skickar ut radioaktiv strålning. Det kallas radioaktivitet.',
+    nyckelord:['instabila isotoper','faller sönder','skickar ut strålning'] },
+  { id:'mu-ra-2', omrade:'karnfysik', delmoment:'radioaktivitet',
+    fraga:'Vilka tre typer av radioaktiv strålning finns, och vad består de av?',
+    borja:'Alfastrålning består av …',
+    svar:'Alfastrålning består av en heliumkärna. Betastrålning består av en elektron. Gammastrålning består av en foton, alltså ljus med mycket energi.',
+    nyckelord:['alfa = heliumkärna','beta = elektron','gamma = foton, ljus'] },
+  { id:'mu-ra-3', omrade:'karnfysik', delmoment:'radioaktivitet',
+    fraga:'Vad händer med atomkärnan vid ett alfasönderfall?',
+    borja:'Kärnan skickar ut en …',
+    svar:'Kärnan skickar ut en heliumkärna, alltså två protoner och två neutroner. Atomnumret minskar med 2, och atommassan minskar med 4. Det blir ett nytt grundämne.',
+    nyckelord:['heliumkärna','atomnumret minskar med 2','atommassan minskar med 4','nytt grundämne'] },
+  { id:'mu-ra-4', omrade:'karnfysik', delmoment:'radioaktivitet',
+    fraga:'Vad händer med atomkärnan vid ett betasönderfall?',
+    borja:'En neutron omvandlas till …',
+    svar:'En neutron omvandlas till en proton och en elektron. Elektronen skjuts bort. Atomnumret ökar med 1, och atommassan förändras inte.',
+    nyckelord:['neutron → proton + elektron','elektronen skjuts bort','atomnumret ökar med 1','atommassan förändras inte'] },
+  { id:'mu-ra-5', omrade:'karnfysik', delmoment:'radioaktivitet',
+    fraga:'Vad stoppar alfastrålning, betastrålning och gammastrålning?',
+    borja:'Alfastrålning stoppas redan av …',
+    svar:'Alfastrålning stoppas redan av ett papper eller av huden. Betastrålning stoppas av en tunn metallplåt, till exempel några millimeter aluminium. Gammastrålning är svårast att stoppa. Då behövs tjockt bly eller betong.',
+    nyckelord:['alfa: papper eller hud','beta: tunn metallplåt','gamma: tjockt bly eller betong'] },
+  { id:'mu-ra-6', omrade:'karnfysik', delmoment:'radioaktivitet',
+    fraga:'Hur påverkar radioaktiv strålning människor, och vad kan vi använda den till?',
+    borja:'Strålningen kan skada …',
+    svar:'Strålningen kan skada cellerna i kroppen och arvsmassan. Det kan ge cancer. Men vi har också nytta av den. Den används i brandvarnare, i strålbehandling mot cancer och för att bestämma ålder med kol 14-metoden.',
+    nyckelord:['skadar celler och arvsmassa','kan ge cancer','brandvarnare','strålbehandling','kol 14-metoden'] },
+
+  /* ---- halveringstid och kol 14-metoden ---- */
+  { id:'mu-ha-1', omrade:'karnfysik', delmoment:'halveringstid',
+    fraga:'Vad är halveringstid?',
+    borja:'Halveringstid är tiden det tar för …',
+    svar:'Halveringstid är tiden det tar för hälften av de radioaktiva kärnorna i ett ämne att falla sönder. Efter en halveringstid finns hälften kvar. Efter två finns en fjärdedel kvar, och efter tre en åttondel.',
+    nyckelord:['tiden','hälften av kärnorna','faller sönder','hälften, en fjärdedel, en åttondel'] },
+  { id:'mu-ha-2', omrade:'karnfysik', delmoment:'halveringstid',
+    fraga:'Vismut-212 har halveringstiden 60 minuter. Klockan 11.05 finns 1000 kärnor. Hur många finns kvar klockan 13.05?',
+    borja:'Från 11.05 till 13.05 är det …',
+    svar:'Från 11.05 till 13.05 är det två timmar. Det är två halveringstider. Efter den första finns 500 kärnor kvar. Efter den andra finns 250 kärnor kvar.',
+    nyckelord:['två halveringstider','1000 → 500 → 250','250 kärnor kvar'] },
+  { id:'mu-ha-3', omrade:'karnfysik', delmoment:'halveringstid',
+    fraga:'Krypton-85 har halveringstiden 11 år. Hur stor del finns kvar efter 33 år?',
+    borja:'33 år är …',
+    svar:'33 år är tre halveringstider. Efter den första finns hälften kvar, efter den andra en fjärdedel och efter den tredje en åttondel. Det finns en åttondel kvar.',
+    nyckelord:['tre halveringstider','hälften, en fjärdedel, en åttondel','en åttondel kvar'] },
+  { id:'mu-ha-4', omrade:'karnfysik', delmoment:'halveringstid',
+    fraga:'Hur fungerar kol 14-metoden, och vad använder vi den till?',
+    borja:'Kol-14 är en radioaktiv …',
+    svar:'Kol-14 är en radioaktiv isotop. Allt som lever består av kol. När en organism dör slutar den ta upp kol, och kol 14-atomerna faller sönder över tid. Halveringstiden är ungefär 5730 år. Om hälften av kol-14 finns kvar dog organismen för ungefär 5730 år sedan. Så kan vi ta reda på hur gamla fynd av trä och ben är.',
+    nyckelord:['radioaktiv isotop','slutar ta upp kol när den dör','halveringstid 5730 år','mäta hur mycket som är kvar','åldern på gamla fynd'] },
+  { id:'mu-ha-5', omrade:'karnfysik', delmoment:'halveringstid',
+    fraga:'Varför fungerar inte kol 14-metoden på saker som dog för miljoner år sedan?',
+    borja:'Efter så lång tid har …',
+    svar:'Efter så lång tid har nästan allt kol-14 fallit sönder. Det är för lite strålning kvar för att mäta.',
+    nyckelord:['nästan allt har fallit sönder','för lite strålning kvar'] },
+
+  /* ---- fission och kärnkraftverket ---- */
+  { id:'mu-kk-1', omrade:'karnfysik', delmoment:'karnkraft',
+    fraga:'Hur går en kärnklyvning till?',
+    borja:'En stor atomkärna klyvs genom att …',
+    svar:'En stor atomkärna klyvs genom att vi skjuter neutroner på den. Kärnan delas i två mindre kärnor. Det frigörs neutroner, som kan klyva fler kärnor, och energi i form av värme. Kärnklyvning kallas också fission.',
+    nyckelord:['stor atomkärna','skjuter neutroner på den','nya neutroner frigörs','värme','fission'] },
+  { id:'mu-kk-2', omrade:'karnfysik', delmoment:'karnkraft',
+    fraga:'Vad är en kedjereaktion?',
+    borja:'När en kärna klyvs frigörs …',
+    svar:'När en kärna klyvs frigörs nya neutroner. De kan klyva fler kärnor, som frigör ännu fler neutroner. Så fortsätter det av sig självt. Det kallas en kedjereaktion.',
+    nyckelord:['nya neutroner','klyver fler kärnor','fortsätter av sig självt'] },
+  { id:'mu-kk-3', omrade:'karnfysik', delmoment:'karnkraft',
+    fraga:'Hur fungerar ett kärnkraftverk? Berätta steg för steg.',
+    borja:'I reaktorn klyvs …',
+    svar:'I reaktorn klyvs urankärnor, och det blir värme. Värmen kokar vatten. Ångan driver en turbin. Turbinen driver en generator, och då produceras el. Kondensorn kyler ångan till vatten igen, så att det kan pumpas tillbaka.',
+    nyckelord:['uran klyvs','värmen kokar vatten','ångan driver turbinen','generatorn ger el','kondensorn kyler ångan'] },
+  { id:'mu-kk-4', omrade:'karnfysik', delmoment:'karnkraft',
+    fraga:'Vad gör moderatorn, styrstavarna och kondensorn i ett kärnkraftverk?',
+    borja:'Moderatorn bromsar …',
+    svar:'Moderatorn bromsar neutronerna, så att de hinner fångas in av nästa urankärna. Moderatorn är vatten. Styrstavarna fångar in neutroner och styr kedjereaktionen. Kondensorn kyler ångan till vatten.',
+    nyckelord:['moderatorn bromsar neutronerna','moderatorn är vatten','styrstavarna fångar in neutroner','kondensorn kyler ångan'] },
+  { id:'mu-kk-5', omrade:'karnfysik', delmoment:'karnkraft',
+    fraga:'Varför behövs styrstavar, och hur stoppar man reaktorn?',
+    borja:'Utan styrstavar skulle …',
+    svar:'Utan styrstavar skulle kedjereaktionen gå för fort, och det skulle bli för varmt. Styrstavarna fångar in neutroner, så att reaktionen går lagom fort. Man stoppar reaktorn genom att skjuta in styrstavarna helt.',
+    nyckelord:['kedjereaktionen går för fort','fångar in neutroner','skjuts in helt = stopp'] },
+  { id:'mu-kk-6', omrade:'karnfysik', delmoment:'karnkraft',
+    fraga:'Vad är skillnaden mellan en kokvattenreaktor och en tryckreaktor?',
+    borja:'I en kokvattenreaktor kokar …',
+    svar:'I en kokvattenreaktor kokar vattnet direkt i reaktorn. I en tryckreaktor står vattnet i reaktorn under högt tryck, så det kokar inte. Värmen förs över till en annan vattenkrets, och där kokar vattnet.',
+    nyckelord:['kokvattenreaktor: kokar i reaktorn','tryckreaktor: högt tryck, kokar inte','en annan vattenkrets'] },
+  { id:'mu-kk-7', omrade:'karnfysik', delmoment:'karnkraft',
+    fraga:'Hur tar vi hand om kärnavfallet, och varför gör vi så?',
+    borja:'Avfallet är farligt i …',
+    svar:'Avfallet är farligt i ungefär 100 000 år, eftersom det har isotoper med lång halveringstid. Därför läggs det i kopparkapslar med lera omkring, 500 meter ner i berget. Berget ska vara stabilt, och vatten ska inte kunna föra med sig radioaktiva ämnen.',
+    nyckelord:['farligt i 100 000 år','lång halveringstid','kopparkapslar och lera','500 meter ner i berget'] },
+  { id:'mu-kk-8', omrade:'karnfysik', delmoment:'karnkraft',
+    fraga:'Nämn en fördel och en nackdel med kärnkraft.',
+    borja:'En fördel är att …',
+    svar:'En fördel är att kärnkraften ger mycket el utan att släppa ut koldioxid, och den fungerar oavsett väder. En nackdel är att avfallet är farligt i ungefär 100 000 år. En annan nackdel är att en olycka kan sprida radioaktiva ämnen. Uran är inte heller förnybart.',
+    nyckelord:['mycket el','ingen koldioxid','avfallet är farligt länge','risk för olyckor','uran är inte förnybart'] },
+
+  /* ---- fusion och energi ---- */
+  { id:'mu-fu-1', omrade:'karnfysik', delmoment:'fusion',
+    fraga:'Vad är fusion, och var sker den?',
+    borja:'Fusion är när små atomkärnor …',
+    svar:'Fusion är när små atomkärnor smälter ihop, så att en större kärna bildas. Det blir ett nytt grundämne, och enorma mängder värme frigörs. Det händer i solen och i alla stjärnor, där väte är bränslet.',
+    nyckelord:['små kärnor smälter ihop','större kärna, nytt grundämne','enorma mängder värme','solen och stjärnorna','väte är bränslet'] },
+  { id:'mu-fu-2', omrade:'karnfysik', delmoment:'fusion',
+    fraga:'Vad är skillnaden mellan fission och fusion?',
+    borja:'Fission är kärnklyvning, och fusion är …',
+    svar:'Fission är kärnklyvning. En stor atomkärna klyvs till mindre kärnor, som i kärnkraftverk. Fusion är tvärtom. Små atomkärnor smälter ihop till en större kärna, som i solen. Båda frigör energi.',
+    nyckelord:['fission = en stor kärna klyvs','kärnkraftverk','fusion = små kärnor smälter ihop','solen','båda frigör energi'] },
+  { id:'mu-fu-3', omrade:'karnfysik', delmoment:'fusion',
+    fraga:'Varför använder vi inte fusion i kärnkraftverk?',
+    borja:'Fusion är än så länge …',
+    svar:'Fusion är än så länge för svårt att kontrollera. Man hoppas kunna använda det i kärnkraftverk i framtiden.',
+    nyckelord:['för svårt att kontrollera','kanske i framtiden'] },
+  { id:'mu-fu-4', omrade:'karnfysik', delmoment:'fusion',
+    fraga:'Varför säger man att fusion är en fysisk reaktion och inte en kemisk?',
+    borja:'Vid fusion bildas inga …',
+    svar:'Vid fusion bildas inga joner eller molekyler. Atomkärnorna smälter ihop och bygger en större atomkärna. Därför är reaktionen fysisk, inte kemisk.',
+    nyckelord:['inga joner eller molekyler','kärnorna smälter ihop','fysisk, inte kemisk'] },
+  { id:'mu-fu-5', omrade:'karnfysik', delmoment:'fusion',
+    fraga:'Vad säger energiprincipen? Ge ett exempel från kärnkraftverket.',
+    borja:'Energi kan inte skapas eller …',
+    svar:'Energi kan inte skapas eller försvinna. Den omvandlas till en annan energiform. I kärnkraftverket blir kärnenergi till värmeenergi. Sedan blir den rörelseenergi i turbinen, och till sist elenergi.',
+    nyckelord:['kan inte skapas eller försvinna','omvandlas','kärnenergi → värme → rörelse → el'] }
+);
 /* Rum 1 – Materia och densitet: frågor
    Fråga: ['fråga', ['RÄTT SVAR','fel','fel','fel'], 'facit', 'delmoment'] – rätt svar först, motorn blandar.
    Bygger på lärarens häfte «Fysik – Materia och krafter» (mål 1–15), «Sant eller falskt», arbetsbladet «Materia»
@@ -12078,31 +13885,40 @@ RUM.push(
   ],
   fragor:FRAGOR_R6},
 
-{ id:7, namn:'Strålning', om:'Alfa, beta, gamma, halveringstid och spektrumet',
+{ id:7, namn:'Atom- och kärnfysik', om:'Atomen, isotoper, strålning, halveringstid, kärnkraft och fusion',
   ikon:'stralning', farg:'#9BE564', svar:3, mal:['m5'],
-  intro:'Strålningsrummet. Här är det säkert. Du testar vad som stoppar strålning och ser hur radioaktiva ämnen avtar.',
+  intro:'Kärnfysikrummet. Här är det säkert. Du bygger atomkärnor, testar vad som stoppar strålning och ser hur ett kärnkraftverk fungerar.',
   kunna:[
-    'Skilja partikelstrålning från elektromagnetisk strålning.',
+    'Förklara vad isotoper är.',
+    'Beskriva vad som menas med radioaktivitet.',
     'Beskriva alfa-, beta- och gammastrålning och vad som stoppar dem.',
-    'Förklara vad halveringstid betyder och räkna med den.',
+    'Förklara vad som blir kvar när radioaktiva ämnen faller sönder.',
+    'Berätta om halveringstid och kol 14-metoden.',
+    'Förklara hur kärnklyvning går till och hur ett kärnkraftverk fungerar.',
+    'Förklara vad fusion är och hur det skiljer sig från kärnklyvning.',
+    'Ge exempel på hur strålning används och hur den påverkar människor.',
     'Placera in radiovågor, mikrovågor, IR, synligt ljus, UV, röntgen och gamma i spektrumet.',
-    'Ge exempel på hur strålning används och vilka risker den har.',
-    'Förklara vad joniserande strålning är och hur man skyddar sig.',
   ],
-  exp:['skydd','halvering','spektrum','stralsortera','atomen'],
+  exp:['karnbygge','skydd','halvering','reaktor','atomen','stralsortera','spektrum','karnprov'],
   plugg:[
-    ['Atomen','En kärna av protoner och neutroner, med elektroner runt om.'],
-    ['Isotop','Samma grundämne men med olika antal neutroner. Vissa isotoper är radioaktiva.'],
+    ['Atomen','En atomkärna av protoner och neutroner, med elektroner runt om.'],
+    ['Atomnummer och atommassa','Atomnumret är antalet protoner. Atommassan är protoner plus neutroner.'],
+    ['Isotoper','Atomer av samma grundämne, men med olika många neutroner. Till exempel kol-12 och kol-14.'],
+    ['Starka kärnkraften','Den håller ihop atomkärnan. Tunga kärnor är svåra att hålla ihop, så de blir instabila.'],
+    ['Radioaktivitet','Instabila isotoper faller sönder och skickar ut radioaktiv strålning.'],
+    ['Alfastrålning','En heliumkärna. Atomnumret minskar med 2 och atommassan med 4. Stoppas av ett papper eller av huden.'],
+    ['Betastrålning','En elektron. En neutron blir en proton, så atomnumret ökar med 1. Stoppas av några millimeter aluminium.'],
+    ['Gammastrålning','En foton, alltså ljus med mycket energi. Bildas vid alla radioaktiva sönderfall. Tjockt bly eller betong minskar den mycket.'],
+    ['Halveringstid','Tiden det tar för hälften av de radioaktiva kärnorna att falla sönder.'],
+    ['Kol 14-metoden','När en organism dör slutar den ta upp kol. Kol-14 faller sönder med halveringstiden 5730 år. Så kan man räkna ut åldern.'],
+    ['Fission','Kärnklyvning. En stor atomkärna klyvs när en neutron träffar den. Det frigörs neutroner och värme.'],
+    ['Kedjereaktion','Neutronerna som frigörs klyver fler kärnor. Styrstavarna fångar in neutroner och styr reaktionen.'],
+    ['Moderator','Vatten som bromsar neutronerna, så att de hinner fångas in av nästa urankärna.'],
+    ['Kärnkraftverket','Värmen kokar vatten. Ångan driver en turbin. Turbinen driver en generator som gör el. Kondensorn kyler ångan till vatten igen.'],
+    ['Fusion','Små atomkärnor smälter ihop till en större kärna. Det sker i solen, där väte är bränslet.'],
     ['Joniserande strålning','Strålning med så hög energi att den kan skada celler och arvsmassa.'],
-    ['Alfastrålning','Heliumkärnor. Stoppas av ett papper eller av huden.'],
-    ['Betastrålning','Elektroner. Stoppas av några millimeter aluminium.'],
-    ['Gammastrålning','Elektromagnetisk strålning. Stoppas aldrig helt, men tjockt bly eller betong minskar den mycket.'],
-    ['Halveringstid','Tiden tills hälften av kärnorna har sönderfallit.'],
-    ['Mäta strålning','Geigerräknare mäter strålning. Stråldos mäts i sievert.'],
+    ['Användning och skydd','Röntgenbilder, strålbehandling mot cancer och kol 14-metoden. Skydda dig med avstånd, skärmning och kort tid.'],
     ['Elektromagnetiskt spektrum','Radiovågor, mikrovågor, IR, synligt ljus, UV, röntgen och gamma. Kortare våglängd ger mer energi.'],
-    ['Användning','Röntgenbilder, strålbehandling mot cancer, sterilisering och datering med kol-14.'],
-    ['Risker och skydd','Radon i hus och UV-strålning från solen. Skydda dig med avstånd, skärmning och kort tid.'],
-    ['Fission och fusion','Fission är att en tung kärna klyvs, som i kärnkraft. Fusion är att lätta kärnor slås ihop, som i solen.'],
   ],
   fragor:FRAGOR_R7},
 
@@ -12388,8 +14204,13 @@ visaLabbet();
   const r = RUM.find(x => x.exp.includes(m[1]));
   if(r) visaRum(r.id, m[1]);
 })();
+/* Djuplänk: …#mu=<område> öppnar Öva muntligt för området direkt. */
+(function djuplankMuntligt(){
+  const m = /[#&]mu=([a-z0-9]+)/.exec(location.hash||'');
+  if(m && antalMuntliga(m[1])) visaMuntligt(m[1]);
+})();
 </script>
-<script>window.BANFILMER={"1":[{"src":"../videor/fysik-materia.mp4?v=88566b00","rubrik":"Vad är materia?"},{"src":"../videor/fysik-densitet.mp4?v=e6ddbae6","rubrik":"Densitet"}],"2":[{"src":"../videor/fysik-massa-tyngd.mp4?v=e302da04","rubrik":"Massa, tyngd och newton"},{"src":"../videor/fysik-krafter.mp4?v=e7e61a35","rubrik":"Fyra sorters krafter och tröghet"},{"src":"../videor/fysik-nettokraft.mp4?v=3669e436","rubrik":"Nettokraft"}],"3":[{"src":"../videor/fysik-ljus.mp4?v=f36aba03","rubrik":"Ljus och reflektion"}],"4":{"src":"../videor/fysik-rum-4.mp4?v=e16f6937","rubrik":"El och magnetism"},"5":{"src":"../videor/fysik-rum-5.mp4?v=7f34d522","rubrik":"Energi"},"10":{"src":"../videor/fysik-rum-10.mp4?v=ff792460","rubrik":"Undersök som en forskare"},"11":[{"src":"../videor/fysik-havstang.mp4?v=45f07241","rubrik":"Hävstänger och vridmoment"}],"12":[{"src":"../videor/fysik-linser.mp4?v=ad8eb006","rubrik":"Brytning, linser och speglar"},{"src":"../videor/fysik-ogat.mp4?v=64a6492d","rubrik":"Ögat och synfel"}]};</script>
+<script>window.BANFILMER={"1":[{"src":"../videor/fysik-materia.mp4?v=88566b00","rubrik":"Vad är materia?"},{"src":"../videor/fysik-densitet.mp4?v=e6ddbae6","rubrik":"Densitet"}],"2":[{"src":"../videor/fysik-massa-tyngd.mp4?v=e302da04","rubrik":"Massa, tyngd och newton"},{"src":"../videor/fysik-krafter.mp4?v=e7e61a35","rubrik":"Fyra sorters krafter och tröghet"},{"src":"../videor/fysik-nettokraft.mp4?v=3669e436","rubrik":"Nettokraft"}],"3":[{"src":"../videor/fysik-ljus.mp4?v=f36aba03","rubrik":"Ljus och reflektion"}],"4":{"src":"../videor/fysik-rum-4.mp4?v=e16f6937","rubrik":"El och magnetism"},"5":{"src":"../videor/fysik-rum-5.mp4?v=7f34d522","rubrik":"Energi"},"7":[{"src":"../videor/karnfysik-film-1.mp4?v=d8581c4e","rubrik":"Atomen och isotoper"},{"src":"../videor/karnfysik-film-2.mp4?v=114768c8","rubrik":"Alfa, beta och gamma"},{"src":"../videor/karnfysik-film-3.mp4?v=98f430be","rubrik":"Halveringstid och kol 14-metoden"},{"src":"../videor/karnfysik-film-4.mp4?v=6a6d2f16","rubrik":"Fission och kärnkraftverket"},{"src":"../videor/karnfysik-film-5.mp4?v=7460f3d4","rubrik":"Fusion, och skillnaden mot fission"}],"10":{"src":"../videor/fysik-rum-10.mp4?v=ff792460","rubrik":"Undersök som en forskare"},"11":[{"src":"../videor/fysik-havstang.mp4?v=45f07241","rubrik":"Hävstänger och vridmoment"}],"12":[{"src":"../videor/fysik-linser.mp4?v=ad8eb006","rubrik":"Brytning, linser och speglar"},{"src":"../videor/fysik-ogat.mp4?v=64a6492d","rubrik":"Ögat och synfel"}]};</script>
 <script src="../filmer.js"></script>
 </body>
 </html>
